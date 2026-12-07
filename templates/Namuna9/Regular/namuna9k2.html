@@ -62,6 +62,43 @@
       .qr-box div {
         font-size: 7px;
       }
+      /* QR मोठे (क्लायंट 2-डिसें 2026 - कागदावर स्कॅन): जुने 36px बॉक्स जागेवरच पण अदृश्य
+         (qr-ghost) - त्यामुळे मथळ्याचे रकाने/ओळीची उंची/पान अगदी तसेच राहते. खरे QR 49px (~13mm)
+         शेवटच्या बॉक्सवर absolute (qr-big) - फक्त आजूबाजूच्या रिकाम्या जागेत (डावीकडे, वर ~1mm). */
+      .qr-ghost {
+        position: relative;
+      }
+      .qr-ghost > .qr-empty,
+      .qr-ghost > .bold {
+        visibility: hidden;
+      }
+      .qr-box .qr-big {
+        position: absolute;
+        top: -2px;
+        right: -1px;
+        display: flex;
+        gap: 3px;
+        width: max-content;
+        white-space: nowrap;
+      }
+      .qr-box .qr-big .qr-cell {
+        display: block;
+        flex: none;
+        text-align: center;
+      }
+      .qr-box .qr-big img {
+        width: 49px;
+        height: 49px;
+        object-fit: contain;
+        border: none;
+        display: block;
+      }
+      .qr-box .qr-big .qr-cap {
+        display: block;
+        font-size: 6px;
+        line-height: 1.2;
+        font-weight: bold;
+      }
       table {
         border-collapse: collapse;
         width: 100%;
@@ -468,24 +505,26 @@
           </td>
           <td class="no-wrap" style="text-align: right; vertical-align: middle; padding: 0">
             {% set qrs = [] %}
-            {% if rec.propertyQrUrl %}{% set _ = qrs.append((rec.propertyQrUrl, 'मालमत्ता')) %}{% endif %}
+            {% if rec.propertyQrUrl %}{% set _ = qrs.append((rec.propertyQrUrl ~ '&fmt=3&qz=2', 'मालमत्ता')) %}{% endif %}
             {% if rec.houseTaxQrUrl %}{% set _ = qrs.append((rec.houseTaxQrUrl, 'घर कर')) %}{% endif %}
             {% if rec.waterTaxQrUrl %}{% set _ = qrs.append((rec.waterTaxQrUrl, 'पाणी कर')) %}{% endif %}
             {% for qr_url, qr_label in qrs %}
-            <span class="qr-box"><img data-src="{{ qr_url }}" /><div class="bold">{{ qr_label }}</div></span>
+            <span class="qr-box qr-ghost"><span class="qr-empty"></span><div class="bold">{{ qr_label }}</div>{% if loop.last %}<span class="qr-big">{% for big_url, big_label in qrs %}<span class="qr-cell"><img data-src="{{ big_url }}" /><span class="qr-cap">{{ big_label }}</span></span>{% endfor %}</span>{% endif %}</span>
             {% else %}
             <span class="qr-box"><span class="qr-empty"></span></span>
             {% endfor %}
           </td>
         </tr>
       </table>
-      <table class="header-table" style="width: 100%">
+      {# मालमत्ता क्र. / पावती क्र. लांब (8 पेक्षा जास्त अक्षरे, उदा. "सर्वे न 17/13 पैकी प्लॉट न 51") असेल तर मथळ्याचे रकाने ठरलेल्या रुंदीचे (table-layout: fixed) आणि तो मजकूर स्वतःच्याच रकान्यात पुढच्या ओळीवर जातो - बाकीचा मथळा (ग्रामपंचायत/गाव/जिल्हा/अनुक्रमांक) दाबला जात नाही. लहान क्रमांकासाठी आधीसारखेच. #}
+      {% set pn_long = ((rec.propertyNumber or '')|string|length > 8) %}
+      <table class="header-table" style="width: 100%{% if pn_long %}; table-layout: fixed{% endif %}">
         <tr>
           <td class="bold" style="width: 50%">अनुक्रमांक : {{ rec.anuKramank or '' }}</td>
-          <td class="bold">मालमत्ता क्र. : {{ rec.propertyNumber or '' }}</td>
+          <td class="bold"{% if pn_long %} style="word-wrap: break-word; overflow-wrap: anywhere;"{% endif %}>मालमत्ता क्र. : {{ rec.propertyNumber or '' }}</td>
         </tr>
         <tr>
-          <td class="bold">मागणीची पावती क्र. : {{ rec.propertyNumber or '' }}</td>
+          <td class="bold"{% if pn_long %} style="word-wrap: break-word; overflow-wrap: anywhere;"{% endif %}>मागणीची पावती क्र. : {{ rec.propertyNumber or '' }}</td>
           <td class="bold">दिनांक : {{ ((rec.currentDate or '') if showN9Date != 'false' else '') | dmy }}</td>
         </tr>
         <tr>
@@ -575,7 +614,7 @@
     </div>
     {% endmacro %}
     <div id="mainContent">
-      {% set default_tax_names = ['घरकर', 'दिवाबत्ती कर', 'आरोग्य कर', 'पाणीकर', 'विशेष पाणी कर', 'सफाई कर', 'शौचालय कर', 'नोटीस फी', 'वारंट फी'] %}
+      {% set default_tax_names = ['घरकर', 'दिवाबत्ती कर', 'आरोग्य कर', 'सा. पाणीकर', 'वि. पाणीकर', 'सफाई कर', 'शौचालय कर', 'नोटीस फी', 'वारंट फी'] %}
       {% set tax_names = tax_names if tax_names is defined else default_tax_names %}
       {% for i in range(0, data|length, 2) %}
       <div class="report-grid">

@@ -25,12 +25,17 @@
     row-gap: 0.1in;
     justify-content: start;
 }
-    /* एक record-page = एक छापलेली 12x18 शीट (नमुना-8 रिपोर्ट viewer प्रमाणे पान-पान) */
-    .record-page {
-      page-break-after: always; /* All pages break to new page */
+    /* एक record-page = एक छापलेली 12x18 शीट (नमुना-8 रिपोर्ट viewer प्रमाणे पान-पान).
+       नवं पान प्रत्येक शीटच्या आधी (पहिली सोडून) - break-after: always + :last-child
+       ऐवजी, म्हणजे शेवटच्या शीटनंतर कधीच पान-break नाही -> PDF/प्रिंटच्या शेवटी रिकामं
+       पान येत नाही (From..To ने शेवटच्या शीट्स लपवल्या तरीसुद्धा). */
+    .record-page ~ .record-page {
+      page-break-before: always;
+      break-before: page;
     }
-    .record-page:last-child {
-      page-break-after: avoid; /* EXCEPT the last page - no page break */
+    .record-page {
+      page-break-after: auto;
+      break-after: auto;
     }
     /* Uniform plate size across the whole batch - fixed width/height, never
        resized by content, so a cutting machine can rely on a single measurement.
@@ -260,6 +265,17 @@
       /* स्क्रीनवरचा zoom प्रिंटमध्ये नाही - प्लेट/QR साईज नेहमी तीच */
       #mainContent { zoom: 1 !important; }
     }
+    {% if single_plate %}
+    /* Print Range मध्ये एकच प्लेट (पासून = ते): PDF/प्रिंटचं पान = प्लेटचाच आकार (डिफॉल्ट
+       6in रुंद x 5in उंच), margin 0 - प्लेट पूर्ण पान भरते. प्लेट/QR/मजकूर तसाच, scaling नाही.
+       एकापेक्षा जास्त प्लेट -> वरचीच 12x18 शीट. */
+    @media print {
+      @page { size: {{ plate_width_in|default(6) }}in {{ plate_height_in|default(5) }}in; margin: 0; }
+      html, body { margin: 0; padding: 0; }
+      .sheet { row-gap: 0; }
+      .record-page { width: var(--plate-width); height: var(--plate-height); overflow: hidden; }
+    }
+    {% endif %}
   </style>
 <style>/* ब्राउझरचा स्वतःचा header/footer (तारीख, शीर्षक, "localhost..." पत्ता, पान क्र.) प्रिंटवर येऊ नये - रिकामे page-margin boxes (Chrome/Edge 131+). जुन्या ब्राउझरमध्ये हा नियम दुर्लक्षित होतो. */ @page { @top-center { content: ""; } @bottom-center { content: ""; } }</style>
 </head>

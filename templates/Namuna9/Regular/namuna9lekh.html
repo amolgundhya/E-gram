@@ -70,6 +70,12 @@
             break-before: page;
         }
       }
+            /* QR मोठे (क्लायंट 2-डिसें 2026 - कागदावर स्कॅन): जुने QR बॉक्स/मथळे जागेवरच पण अदृश्य - पावतीचे रकाने/ओळी/पान तसेच. खरे QR 68px मोकळ्या जागेत absolute (मोजलेली जागा), मथळा 6px. */
+        .qrb-ghost { visibility: hidden; }
+        .qrb { position: absolute; left: -10px; top: -3px; display: flex; gap: 4px; width: max-content; white-space: nowrap; visibility: visible; line-height: 1.2; text-align: center; }
+        .qrb .qrb-cell { display: block; flex: none; }
+        span.qrb span.qrb-cell > img { width: 68px !important; height: 68px !important; object-fit: contain; display: block; margin: 0; border: none; }
+        .qrb .qrb-cap { display: block; font-size: 6px; line-height: 1.2; margin-top: 1px; font-weight: bold; }
     </style>
   <style>/* ब्राउझरचा स्वतःचा header/footer (तारीख, शीर्षक, "localhost..." पत्ता, पान क्र.) प्रिंटवर येऊ नये - रिकामे page-margin boxes (Chrome/Edge 131+). जुन्या ब्राउझरमध्ये हा नियम दुर्लक्षित होतो. */ @page { @top-center { content: ""; } @bottom-center { content: ""; } }</style>
 </head>
@@ -391,7 +397,7 @@
             {% if qrs %}
             <div style="white-space: nowrap; margin-bottom: 4px;">
               {% for qr_url, qr_label in qrs %}
-              <div style="display: inline-block; text-align: center; margin-left: 6px; vertical-align: top;">
+              <div class="qrb-ghost" style="position: relative; display: inline-block; text-align: center; margin-left: 6px; vertical-align: top;">{% if loop.first %}<span class="qrb">{% for big_url, big_label in qrs %}<span class="qrb-cell"><img data-src="{{ big_url }}" /><span class="qrb-cap">{{ big_label }}</span></span>{% endfor %}</span>{% endif %}
                 <img data-src="{{ qr_url }}" style="width: 56px; height: 56px; object-fit: contain; display: block;" />
                 <div class="bold" style="font-size: 10px; line-height: 1.1;">{{ qr_label }}</div>
               </div>

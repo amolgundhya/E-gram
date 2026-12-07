@@ -63,6 +63,15 @@
                 font-size: 12px !important;
             }
         }
+            /* QR मोठे (क्लायंट 2-डिसें 2026 - कागदावर स्कॅन): जुने घर/पाणी QR (पान 1 + पुढच्या पानांची पट्टी) जागेवरच पण अदृश्य - मथळा/टेबल/पान-विभाजन तसेच. खरे QR मोकळ्या जागेत absolute (मोजलेली जागा), मथळा 6px. */
+        .qrb-ghost { visibility: hidden; }
+        .qrb, .qrb2 { position: absolute; display: flex; gap: 4px; width: max-content; white-space: nowrap; visibility: visible; line-height: 1.2; text-align: center; }
+        .qrb { left: -3px; top: 0px; }
+        .qrb2 { left: -3px; top: 3px; }
+        .qrb .qrb-cell, .qrb2 .qrb-cell { display: block; flex: none; }
+        span.qrb span.qrb-cell > img { width: 77px !important; height: 77px !important; object-fit: contain; display: block; margin: 0; }
+        span.qrb2 span.qrb-cell > img { width: 72px !important; height: 72px !important; object-fit: contain; display: block; margin: 0; }
+        .qrb .qrb-cap, .qrb2 .qrb-cap { display: block; font-size: 6px; line-height: 1.2; margin-top: 1px; font-weight: normal; }
     </style>
 </head>
 <body>
@@ -192,13 +201,13 @@
     <div class="qr-anchor">
         <div class="qr-side">
             {% if houseTaxQrUrl %}
-            <span class="qr-box">
+            <span class="qr-box qrb-ghost" style="position:relative;"><span class="qrb">{% if houseTaxQrUrl %}<span class="qrb-cell"><img src="{{ houseTaxQrUrl }}" /><span class="qrb-cap">घर कर</span></span>{% endif %}{% if waterTaxQrUrl %}<span class="qrb-cell"><img src="{{ waterTaxQrUrl }}" /><span class="qrb-cap">पाणी कर</span></span>{% endif %}</span>
                 <img src="{{ houseTaxQrUrl }}" /><br>
                 <span>घर कर</span>
             </span>
             {% endif %}
             {% if waterTaxQrUrl %}
-            <span class="qr-box">
+            <span class="qr-box qrb-ghost" style="position:relative;">{% if not houseTaxQrUrl %}<span class="qrb">{% if houseTaxQrUrl %}<span class="qrb-cell"><img src="{{ houseTaxQrUrl }}" /><span class="qrb-cap">घर कर</span></span>{% endif %}{% if waterTaxQrUrl %}<span class="qrb-cell"><img src="{{ waterTaxQrUrl }}" /><span class="qrb-cap">पाणी कर</span></span>{% endif %}</span>{% endif %}
                 <img src="{{ waterTaxQrUrl }}" /><br>
                 <span>पाणी कर</span>
             </span>
@@ -227,7 +236,7 @@
     {# पहिल्या पानानंतरच्या प्रत्येक पानावर घर कर / पाणी कर QR (Master Bank Scanner चालू असेल तरच) - 9 All सारखेच.
        पान-विभाजनात (_QR_STRIP_H) एवढी उंची राखलेली आहे - QR बंद असेल तर पूर्वीसारखेच. #}
     {% if not loop.first and showBankScanner and (houseTaxQrUrl or waterTaxQrUrl) %}
-    <div style="height: 78px; text-align: right; white-space: nowrap; overflow: hidden;">{% if houseTaxQrUrl %}<span style="display: inline-block; text-align: center; margin: 0 4px; font-size: 11px; line-height: 1.1;"><img src="{{ houseTaxQrUrl }}" style="width: 64px; height: 64px; object-fit: contain;" /><br><span>घर कर</span></span>{% endif %}{% if waterTaxQrUrl %}<span style="display: inline-block; text-align: center; margin: 0 4px; font-size: 11px; line-height: 1.1;"><img src="{{ waterTaxQrUrl }}" style="width: 64px; height: 64px; object-fit: contain;" /><br><span>पाणी कर</span></span>{% endif %}</div>
+    <div style="height: 78px; text-align: right; white-space: nowrap; overflow: visible;">{% if houseTaxQrUrl %}<span class="qrb-ghost" style="position: relative; display: inline-block; text-align: center; margin: 0 4px; font-size: 11px; line-height: 1.1;"><span class="qrb2">{% if houseTaxQrUrl %}<span class="qrb-cell"><img src="{{ houseTaxQrUrl }}" /><span class="qrb-cap">घर कर</span></span>{% endif %}{% if waterTaxQrUrl %}<span class="qrb-cell"><img src="{{ waterTaxQrUrl }}" /><span class="qrb-cap">पाणी कर</span></span>{% endif %}</span><img src="{{ houseTaxQrUrl }}" style="width: 64px; height: 64px; object-fit: contain;" /><br><span>घर कर</span></span>{% endif %}{% if waterTaxQrUrl %}<span class="qrb-ghost" style="position: relative; display: inline-block; text-align: center; margin: 0 4px; font-size: 11px; line-height: 1.1;">{% if not houseTaxQrUrl %}<span class="qrb2">{% if houseTaxQrUrl %}<span class="qrb-cell"><img src="{{ houseTaxQrUrl }}" /><span class="qrb-cap">घर कर</span></span>{% endif %}{% if waterTaxQrUrl %}<span class="qrb-cell"><img src="{{ waterTaxQrUrl }}" /><span class="qrb-cap">पाणी कर</span></span>{% endif %}</span>{% endif %}<img src="{{ waterTaxQrUrl }}" style="width: 64px; height: 64px; object-fit: contain;" /><br><span>पाणी कर</span></span>{% endif %}</div>
     {% endif %}
     <!-- Main Table Header -->
     <table class="main-table" style= "width:100%; border-collapse:collapse; margin-top:8px; font-size:14px;">
@@ -373,6 +382,32 @@
     {% endfor %}
     </div>
     <script src="/report_assets/n9_amount_fit.js"></script>
+    <script>
+        /* From..To प्रिंट: शेवटच्या छापल्या जाणाऱ्या पानावरचा page-break फक्त प्रिंटपुरता काढा
+           (नाहीतर काही ब्राउझर शेवटी कोरं पान छापतात); प्रिंटनंतर परत. पूर्ण रिपोर्ट छापताना
+           शेवटच्या पानावर break नसतोच - काही बदल नाही. page_numbers.js च्या आधी (तेही beforeprint). */
+        (function () {
+            var saved = null;
+            function restore() {
+                if (!saved) return;
+                saved.el.style.pageBreakAfter = saved.pba;
+                saved.el.style.breakAfter = saved.ba;
+                saved = null;
+            }
+            window.addEventListener('beforeprint', function () {
+                restore();
+                var pages = document.querySelectorAll('.print-page'), last = null;
+                for (var i = 0; i < pages.length; i++) {
+                    if (pages[i].style.display !== 'none') last = pages[i];
+                }
+                if (!last || !(last.style.pageBreakAfter || last.style.breakAfter)) return;
+                saved = { el: last, pba: last.style.pageBreakAfter, ba: last.style.breakAfter };
+                last.style.pageBreakAfter = 'auto';
+                last.style.breakAfter = 'auto';
+            });
+            window.addEventListener('afterprint', restore);
+        })();
+    </script>
     <script src="/report_assets/page_numbers.js?v=2"></script>
     <script src="/report_assets/report_share.js"></script>
 </body>

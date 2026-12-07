@@ -3,7 +3,7 @@ import time
 import bcrypt
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from database import get_db
@@ -629,9 +629,10 @@ def serve_gram_panchayat_qr(
     qr_type: str,
     district_id: int = None,
     taluka_id: int = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    qz: Optional[int] = None,
 ):
-    """Serve the घर कर or पाणी कर Bank Scanner QR image."""
+    """Serve the घर कर or पाणी कर Bank Scanner QR image. qz=2: 2-module पांढरी किनार (N8 कप्पाभर QR)."""
     _validate_qr_type(qr_type)
     image_path = helpers.get_gram_panchayat_qr_image_path(db, gram_panchayat_id, qr_type)
     if not image_path or not os.path.exists(image_path):
@@ -648,6 +649,17 @@ def serve_gram_panchayat_qr(
             if not taluka or taluka.district_id != district_id:
                 raise HTTPException(status_code=400, detail="Gram Panchayat does not belong to the specified district")
 
+    # घर कर / पाणी कर: अपलोड केलेला QR वाचून त्याच अचूक मजकुराचा स्वच्छ QR (EC M, 4-module किनार)
+    # द्यायचा - रिपोर्टच्या त्याच चौकटीत QR मोठा/स्पष्ट छापतो. अपलोड केलेली फाईल बदलत नाही; वाचता
+    # आला नाही तर पूर्वीसारखी मूळ फाईलच (Utility/qr_clean.py).
+    if qr_type in ("house", "water"):
+        try:
+            from Utility.qr_clean import clean_qr_png_for_file
+            clean = clean_qr_png_for_file(image_path, border=(qz if qz in (2, 3) else 4))
+        except Exception:
+            clean = None
+        if clean:
+            return Response(content=clean, media_type="image/png")
     return FileResponse(image_path)
 
 

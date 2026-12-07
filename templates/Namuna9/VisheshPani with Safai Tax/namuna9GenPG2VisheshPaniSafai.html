@@ -415,6 +415,32 @@
     {% endfor %}
     </div>
     <script src="/report_assets/n9_amount_fit.js"></script>
+    <script>
+        /* From..To प्रिंट: शेवटच्या छापल्या जाणाऱ्या पानावरचा page-break फक्त प्रिंटपुरता काढा
+           (नाहीतर काही ब्राउझर शेवटी कोरं पान छापतात); प्रिंटनंतर परत. पूर्ण रिपोर्ट छापताना
+           शेवटच्या पानावर break नसतोच - काही बदल नाही. page_numbers.js च्या आधी (तेही beforeprint). */
+        (function () {
+            var saved = null;
+            function restore() {
+                if (!saved) return;
+                saved.el.style.pageBreakAfter = saved.pba;
+                saved.el.style.breakAfter = saved.ba;
+                saved = null;
+            }
+            window.addEventListener('beforeprint', function () {
+                restore();
+                var pages = document.querySelectorAll('.print-page'), last = null;
+                for (var i = 0; i < pages.length; i++) {
+                    if (pages[i].style.display !== 'none') last = pages[i];
+                }
+                if (!last || !(last.style.pageBreakAfter || last.style.breakAfter)) return;
+                saved = { el: last, pba: last.style.pageBreakAfter, ba: last.style.breakAfter };
+                last.style.pageBreakAfter = 'auto';
+                last.style.breakAfter = 'auto';
+            });
+            window.addEventListener('afterprint', restore);
+        })();
+    </script>
     <script src="/report_assets/page_numbers.js?v=2"></script>
     <script src="/report_assets/report_share.js"></script>
 </body>

@@ -618,6 +618,13 @@ try:
 except Exception as e:
     _safe_print(f"[Migration] Could not fix bharank names: {e}")
 
+# वेगासाठी indexes (Utility/db_indexes.py) - फक्त शोध जलद, डेटा बदलत नाही; Import नंतरही चालतो.
+try:
+    from Utility.db_indexes import ensure_speed_indexes
+    ensure_speed_indexes(engine)
+except Exception as e:
+    _safe_print(f"[Migration] Could not create speed indexes: {e}")
+
 # मालमत्ता QR cache: DB बदलला की (triggers) जतन केलेले QR पुन्हा तपासले जातात - Utility/qr_cache.py.
 # सगळ्या migrations नंतर (टेबल पुन्हा बनल्यास triggers पुन्हा लागावेत); Import नंतरही चालतो.
 try:

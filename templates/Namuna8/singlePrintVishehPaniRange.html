@@ -7,12 +7,36 @@
         @media print {
           @page {
             size: A4 landscape;
+            margin: 8mm;
           }
           #toolbar {
             display: none !important;
         }
         }
-    </style>
+    /* QR कप्पाभर (क्लायंट 3-डिसें 2026): QR पूर्ण कप्प्यात (?qz=2 - पांढरी किनार 2 modules), मथळा कप्प्याच्या तळाशी लहान ओळ (कप्प्याखालची मोकळी पट्टी मालमत्तेनुसार कधी असते कधी नाही; QR रुंदीने मर्यादित, म्हणून मथळा आत ठेवल्याने QR लहान होत नाही). कप्प्याच्या रेषा/आकार/जागा तशाच - जुना 72px बॉक्स + मथळा अदृश्य (qr-ghost), td फक्त position:relative. */
+    .qr-ghost { visibility: hidden; }
+    .qrfill { position: absolute; left: 2px; right: 2px; top: 2px; bottom: 9px; }
+    .qrfill img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .qrfill-cap { position: absolute; left: 0; right: 0; bottom: 1.5px; font-size: 6px; line-height: 1; text-align: center; white-space: nowrap; font-weight: normal; }
+</style>
+<style>/* N8H: नमुना-8 वरचा भाग (क्लायंट 6-डिसें 2026: "heading font लहान, QR मोठे") - जुना वरचा भाग (टीप + मथळा)
+   अदृश्य (n8h-ghost) तसाच ठेवून त्याची उंची राखली; त्यावर नवा भाग (n8h-live): टीप लहान अक्षरात, मोकळी झालेली उंची
+   मथळ्याच्या ओळीला; मथळा थोडा लहान/अरुंद, ती रुंदी 4 QR/फोटो कप्प्यांना. त्यामुळे खालचे टेबल तसेच, त्याच जागी. */
+.n8h-stack { position: relative; }
+.n8h-ghost { visibility: hidden; }
+.n8h-live { position: absolute; overflow: hidden; z-index: -1; left: 0; top: 0; right: 0; bottom: 0; display: grid; grid-template-rows: auto 1fr; }
+.n8h-live > table { height: calc(100% - 2px); }
+.n8h-tip { font-size: 10px !important; line-height: 1.2; padding-top: 2px; }
+.n8h-lt { height: 100%; }
+.n8h-extra { height: 15px; }
+.n8h-fitting .n8h-extra { height: 0 !important; }
+.n8h-qt { position: absolute; left: 0; top: 0; width: 100%; height: 100%; table-layout: fixed; }
+.n8h-qt td { padding: 0 !important; }
+.n8h-qt .qrfill { top: 1px; bottom: 8px; }
+.n8h-qt .qrfill-cap { bottom: 1px; }
+</style>
+<script>/* N8H: एका पानात बसवताना (zoom मोजताना) वरच्या ओळीची जास्तीची उंची मोजू नये - म्हणजे zoom/टेबल पूर्वीसारखेच; मोजून झाल्यावर परत (खालचा script, page_numbers.js च्या आधी). */
+window.addEventListener('beforeprint', function () { document.documentElement.classList.add('n8h-fitting'); });</script>
 <style>/* ब्राउझरचा स्वतःचा header/footer (तारीख, शीर्षक, "localhost..." पत्ता, पान क्र.) प्रिंटवर येऊ नये - रिकामे page-margin boxes (Chrome/Edge 131+). जुन्या ब्राउझरमध्ये हा नियम दुर्लक्षित होतो. */ @page { @top-center { content: ""; } @bottom-center { content: ""; } }</style>
 </head>
 <div id="toolbar" style="display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; background: #f8f8f8; border-bottom: 1px solid #ccc;">
@@ -124,7 +148,9 @@
 </script>
 <div id="mainContent">
     {% for row in data %}
-    <div class="record-page" style="page-break-after: always; display: none;">
+    <div class="record-page" style="{% if not loop.last %}page-break-after: always; {% endif %}display: none;">
+<!-- N8H --><div class="n8h-stack">
+<div class="n8h-ghost" aria-hidden="true">
 <!-- Header Notice -->
 {% if row.tip %}
 <div style="font-size: 12px; text-align: center; border: 1px solid #000; border-bottom: none; border-radius: 0; margin-bottom: -1px;">
@@ -174,41 +200,41 @@
         <td style="width: 22%; text-align: center; vertical-align: top; border-left: none; border-top: none; border-bottom: none; border-right: none; padding: 0;">
             <table style="width: 100%; border-collapse: collapse; border: none;">
                 <tr>
-                    <td style="width: 25%; border-left: none; border-bottom: none; border-top: none; border-right: none; text-align: center; vertical-align: top;">
-                        <div style="border: 1px solid #000; width:72px; height: 72px; box-sizing: border-box; padding: 3px; margin: 0 auto; display: flex; align-items: center; justify-content: center; overflow:hidden;">
+                    <td style="position: relative; width: 25%; border-left: none; border-bottom: none; border-top: none; border-right: none; text-align: center; vertical-align: top;">
+                        <div {% if row.QRcodeURL %}class="qr-ghost" {% endif %}style="border: 1px solid #000; width:72px; height: 72px; box-sizing: border-box; padding: 3px; margin: 0 auto; display: flex; align-items: center; justify-content: center; overflow:hidden;">
                             {% if row.QRcodeURL %}
-                                <img src={{row.QRcodeURL | default('')}}  style="width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; image-rendering: -moz-crisp-edges; image-rendering: crisp-edges;" />
+                                
                             {% else %}
                                 <div></div>
                             {% endif %}
                         </div>
-                        <div style="font-size:9px; line-height:1.2; margin-top:2px;">मालमत्ता QR</div>
+                        <div {% if row.QRcodeURL %}class="qr-ghost" {% endif %}style="font-size:9px; line-height:1.2; margin-top:2px;">मालमत्ता QR</div>
                     </td>
-                    <td style="width: 25%; border-right: 1px solid #000; border-bottom: none; border-top: none; border-left: none; text-align: center; vertical-align: top;">
+                    <td style="position: relative; width: 25%; border-right: 1px solid #000; border-bottom: none; border-top: none; border-left: none; text-align: center; vertical-align: top;">
                         <div style="border: 1px solid #000; width: 72px; height: 72px; box-sizing: border-box; padding: 3px; margin: 0 auto; display: flex; align-items: center; justify-content: center; overflow:hidden;">
                             {% if row.photoURL %}
-                                <img src="{{ row.photoURL }}" style="width:100%; height:100%; object-fit: contain;" />
+                                
                             {% else %}
                                 <div></div>
                             {% endif %}
                         </div>
-                        <div style="font-size:9px; line-height:1.2; margin-top:2px;">फोटो</div>
+                        <div class="qr-ghost" style="font-size:9px; line-height:1.2; margin-top:2px;">फोटो</div>
                     </td>
                     {% if row.houseTaxQrUrl or row.waterTaxQrUrl %}
                     {% if row.houseTaxQrUrl %}
-                    <td style="width: 25%; border-left: none; border-bottom: none; border-top: none; border-right: none; text-align: center; vertical-align: top;">
-                        <div style="border: 1px solid #000; width:72px; height: 72px; box-sizing: border-box; padding: 3px; margin: 0 auto; display: flex; align-items: center; justify-content: center; overflow:hidden;">
-                            <img src="{{ row.houseTaxQrUrl }}" style="width:100%; height:100%; object-fit:contain;" />
+                    <td style="position: relative; width: 25%; border-left: none; border-bottom: none; border-top: none; border-right: none; text-align: center; vertical-align: top;">
+                        <div {% if row.houseTaxQrUrl %}class="qr-ghost" {% endif %}style="border: 1px solid #000; width:72px; height: 72px; box-sizing: border-box; padding: 3px; margin: 0 auto; display: flex; align-items: center; justify-content: center; overflow:hidden;">
+                            
                         </div>
-                        <div style="font-size:9px; line-height:1.2; margin-top:2px;">घर कर</div>
+                        <div {% if row.houseTaxQrUrl %}class="qr-ghost" {% endif %}style="font-size:9px; line-height:1.2; margin-top:2px;">घर कर</div>
                     </td>
                     {% endif %}
                     {% if row.waterTaxQrUrl %}
-                    <td style="width: 25%; border-left: none; border-bottom: none; border-top: none; border-right: none; text-align: center; vertical-align: top;">
-                        <div style="border: 1px solid #000; width:72px; height: 72px; box-sizing: border-box; padding: 3px; margin: 0 auto; display: flex; align-items: center; justify-content: center; overflow:hidden;">
-                            <img src="{{ row.waterTaxQrUrl }}" style="width:100%; height:100%; object-fit:contain;" />
+                    <td style="position: relative; width: 25%; border-left: none; border-bottom: none; border-top: none; border-right: none; text-align: center; vertical-align: top;">
+                        <div {% if row.waterTaxQrUrl %}class="qr-ghost" {% endif %}style="border: 1px solid #000; width:72px; height: 72px; box-sizing: border-box; padding: 3px; margin: 0 auto; display: flex; align-items: center; justify-content: center; overflow:hidden;">
+                            
                         </div>
-                        <div style="font-size:9px; line-height:1.2; margin-top:2px;">पाणी कर</div>
+                        <div {% if row.waterTaxQrUrl %}class="qr-ghost" {% endif %}style="font-size:9px; line-height:1.2; margin-top:2px;">पाणी कर</div>
                     </td>
                     {% endif %}
                     {% else %}
@@ -221,6 +247,85 @@
         </td>
     </tr>
 </table>
+<div class="n8h-extra"></div>
+</div>
+<div class="n8h-live">
+<!-- Header Notice -->
+{% if row.tip %}
+<div class="n8h-tip" style="font-size: 12px; text-align: center; border: 1px solid #000; border-bottom: none; border-radius: 0; margin-bottom: -1px;">
+    (टीप: सदरचा उत्तारा हा मालकी हक्काचा नसून कर आकारणी साठी आहे. सदरच्या उताऱ्यावरून खरेदी विक्रीचा व्यवहार झाल्यास  त्यास ग्रामपंचायत जबाबदार राहणार नाही. शासन परिपत्रक क्र.पं.रा.स.2016 पं.क्र.17 पं.रा-4 तारीख 18 जुलै 2016.) <br>
+    (*टीप:* शासन परिपत्रक क. VTM२६०३/प्र.क्र.२०६८/पं.रा.४ दि २० नोव्हेंबर २००३ नुसार ग्रामीण भागातील घरांची नोंदणी पती-पत्नी यांच्या संयुक्त नावे करण्यात आलेले आहे.)
+    {% if row.exServicemanTip %}<br>
+    (टीप: आजी / माजी सैनिकांना ग्रामपंचायत मालमत्ता करातून सूट देण्याबाबत शासन परिपत्रक व्हीपीएम-2020/प्र.क्र.93/पंरा-4, दि. 18 ऑगस्ट 2020 नुसार.)
+    {% endif %}
+</div>
+{% else %}
+<div style="font-size: 12px; text-align: center; border: 1px solid #000; border-bottom: none; border-radius: 0; margin-bottom: -1px; height: 22px;">&nbsp;</div>
+{% endif %}
+
+<!-- Header Main Table -->
+<table style="width: 100%; border-collapse: collapse; border: 1px solid #000; margin-top: 0;">
+    <tr>
+        <!-- Left Info Table -->
+        <td style="width: 22%; border-right: 1px solid #000; border-left: none; border-top: none; border-bottom: none; vertical-align: top; padding: 0;">
+            <table class="n8h-lt" style="width: 100%; font-size: 14px; border-collapse: collapse; border: none;">
+                <tr>
+                    <td style="border-right: 1px solid #000; border-bottom: 1px solid #000; border-left: none; border-top: none;">ग्रामपंचायत : </td>
+                    <td style="border-bottom: 1px solid #000; border-right: none; border-left: none; border-top: none;"> {{row.gramPanchayat|default('')}}</td>
+                </tr>
+                <tr>
+                    <td style="border-right: 1px solid #000; border-bottom: 1px solid #000; border-left: none; border-top: none;">गाव/मोहल्ला : </td>
+                    <td style="border-bottom: 1px solid #000; border-right: none; border-left: none; border-top: none;">{{row.village|default('')}}</td>
+                </tr>
+                <tr>
+                    <td style="border-right: 1px solid #000; border-bottom: 1px solid #000; border-left: none; border-top: none;">तालुका : </td>
+                    <td style="border-bottom: 1px solid #000; border-right: none; border-left: none; border-top: none;"> {{row.taluka|default('')}}</td>
+                </tr>
+                <tr>
+                    <td style="border-right: 1px solid #000; border-bottom: 1px solid #000; border-left: none; border-top: none;">जिल्हा : </td>
+                    <td style="border-bottom: 1px solid #000; border-right: none; border-left: none; border-top: none;"> {{row.jilha|default('')}}</td>
+                </tr>
+            </table>
+        </td>
+        <!-- Center Title -->
+        <td style="width: 46%; text-align: center; vertical-align: top; background: #e0e0e0; border-right: 1px solid #000; border-left: none; border-top: none; border-bottom: none;">
+            <div style="font-size: 28px; font-weight: bold">नमुना ८</div>
+            <div style="font-size: 12px;">नियम 32 (1)</div>
+            <div style="font-size: 14px; margin-top: 6px;">
+                सन {{row.yearFrom}}  ते {{row.yearTo}}  या वर्षासाठी कर आकारणी नोंदवही
+            </div>
+        </td>
+        <!-- Right PHOTO/QR -->
+        <td style="position: relative; width: 32%; text-align: center; vertical-align: top; border-left: none; border-top: none; border-bottom: none; border-right: none; padding: 0;">
+            <table class="n8h-qt" style="border-collapse: collapse; border: none;">
+                <tr>
+                    <td style="position: relative; width: 25%; border-left: none; border-bottom: none; border-top: none; border-right: none; text-align: center; vertical-align: top;">
+                        {% if row.QRcodeURL %}<div class="qrfill"><img src="{{ row.QRcodeURL ~ ('&' if '?' in row.QRcodeURL else '?') ~ 'qz=2&ec=L' }}" /></div><div class="qrfill-cap">मालमत्ता QR</div>{% endif %}
+                    </td>
+                    <td style="position: relative; width: 25%; border-left: none; border-bottom: none; border-top: none; border-right: none; text-align: center; vertical-align: top;">
+                        {% if row.photoURL %}<div class="qrfill"><img src="{{ row.photoURL }}" /></div>{% endif %}<div class="qrfill-cap">फोटो</div>
+                    </td>
+                    {% if row.houseTaxQrUrl or row.waterTaxQrUrl %}
+                    {% if row.houseTaxQrUrl %}
+                    <td style="position: relative; width: 25%; border-left: none; border-bottom: none; border-top: none; border-right: none; text-align: center; vertical-align: top;">
+                        {% if row.houseTaxQrUrl %}<div class="qrfill"><img src="{{ row.houseTaxQrUrl ~ ('&' if '?' in row.houseTaxQrUrl else '?') ~ 'qz=2' }}" /></div><div class="qrfill-cap">घर कर</div>{% endif %}
+                    </td>
+                    {% endif %}
+                    {% if row.waterTaxQrUrl %}
+                    <td style="position: relative; width: 25%; border-left: none; border-bottom: none; border-top: none; border-right: none; text-align: center; vertical-align: top;">
+                        {% if row.waterTaxQrUrl %}<div class="qrfill"><img src="{{ row.waterTaxQrUrl ~ ('&' if '?' in row.waterTaxQrUrl else '?') ~ 'qz=2' }}" /></div><div class="qrfill-cap">पाणी कर</div>{% endif %}
+                    </td>
+                    {% endif %}
+                    {% else %}
+                    <td style="position: relative; width: 25%; border-left: none; border-bottom: none; border-top: none; border-right: none; text-align: center; vertical-align: top;"></td>
+                    {% endif %}
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</div>
+</div>
 
 <style>
     table th, table td {
@@ -598,6 +703,93 @@ if (!document.getElementById('pageTotal')) {
 }
 </script>
 <script src="/report_assets/n8_sign_fit.js"></script>
+<script>
+    /*
+     * Print Range: प्रत्येक मालमत्ता (.record-page) एकाच A4 landscape पानावर - एका मालमत्तेच्या Print
+     * (singlePrint1.html) सारखंच: @page margin 8mm आणि प्रिंटच्या आधी (beforeprint) प्रिंटच्या रुंदीवर उंची
+     * मोजून zoom. इथे zoom प्रत्येक दिसणाऱ्या .record-page ला स्वतंत्र (प्रत्येकाची उंची वेगळी); मोजताना
+     * बाकीच्या मालमत्ता लपवून body ची उंची मोजतो. प्रिंट झाल्यावर (afterprint) zoom काढून toolbar चा zoom परत.
+     * page_numbers.js च्या आधी - म्हणजे Windows 8 वर तो zoom लागल्यानंतरच पानं मोजतो.
+     * फक्त ES5 - Windows 8 वरच्या Chrome/Edge 109 मध्ये चालावं म्हणून.
+     */
+    (function () {
+        var PX_PER_MM = 96 / 25.4;
+        var PAGE_MARGIN_MM = 8;                                   // वरच्या @page margin प्रमाणे
+        var PAGE_W = (297 - 2 * PAGE_MARGIN_MM) * PX_PER_MM;
+        var PAGE_H = (210 - 2 * PAGE_MARGIN_MM) * PX_PER_MM;
+        var BODY_MARGIN = 16;                                     // body चा default 8px वर + खाली
+        // Windows 8 (Chrome/Edge 109) वर page_numbers.js "पृष्ठ X / Y" ची ओळ मजकुरात टाकतो;
+        // Windows 10/11 (Chrome 131+) वर क्रमांक पानाच्या margin मध्ये छापला जातो - जागा लागत नाही.
+        var PAGE_NO_ROOM = typeof window.CSSMarginRule !== 'undefined' ? 0 : 20;
+        var SAFETY = 0.95;                                        // प्रत्यक्ष प्रिंटमध्ये अक्षरांची रुंदी थोडी वेगळी
+
+        function fits(el, zoom) {
+            el.style.zoom = zoom;
+            var body = document.body;
+            var h = body.getBoundingClientRect().height;
+            var w = Math.max(body.scrollWidth, el.scrollWidth * zoom);
+            return h <= PAGE_H * SAFETY - BODY_MARGIN - PAGE_NO_ROOM && w <= PAGE_W - BODY_MARGIN + 1;
+        }
+
+        function fitEachPage() {
+            var main = document.getElementById('mainContent');
+            var toolbar = document.getElementById('toolbar');
+            if (!main) return;
+            var pages = document.querySelectorAll('.record-page');
+            var visible = [], shown = [], i;
+            for (i = 0; i < pages.length; i++) {
+                shown.push(pages[i].style.display);
+                if (pages[i].style.display !== 'none') visible.push(pages[i]);
+            }
+            var de = document.documentElement;
+            var oldWidth = de.style.width;
+            var oldToolbar = toolbar ? toolbar.style.display : '';
+            var scales = [];
+            try {
+                de.style.width = PAGE_W + 'px';                   // प्रिंटसारखी रुंदी
+                if (toolbar) toolbar.style.display = 'none';      // प्रिंटमध्ये toolbar नसतो
+                main.style.zoom = 1;                              // स्क्रीनचा zoom प्रिंटमध्ये नको
+                for (i = 0; i < visible.length; i++) visible[i].style.display = 'none';
+                for (i = 0; i < visible.length; i++) {
+                    var el = visible[i], scale = 1;
+                    el.style.display = '';
+                    if (!fits(el, 1)) {
+                        var lo = 0.3, hi = 1;                     // मावणारा सर्वात मोठा zoom
+                        for (var k = 0; k < 10; k++) {
+                            var mid = (lo + hi) / 2;
+                            if (fits(el, mid)) lo = mid; else hi = mid;
+                        }
+                        scale = lo;
+                    }
+                    scales.push(scale);
+                    el.style.display = 'none';
+                }
+            } finally {
+                for (i = 0; i < pages.length; i++) pages[i].style.display = shown[i];
+                de.style.width = oldWidth;
+                if (toolbar) toolbar.style.display = oldToolbar;
+            }
+            for (i = 0; i < visible.length; i++) visible[i].style.zoom = scales[i];
+        }
+
+        window.addEventListener('beforeprint', function () {
+            try { fitEachPage(); } catch (e) { if (window.console) console.error('fit page:', e); }
+        });
+        window.addEventListener('afterprint', function () {
+            var pages = document.querySelectorAll('.record-page');
+            for (var i = 0; i < pages.length; i++) pages[i].style.zoom = '';
+            if (typeof updateZoom === 'function') updateZoom();
+        });
+    })();
+</script>
+<script>window.addEventListener('beforeprint', function () { /* N8H: zoom ठरल्यावर जास्तीची उंची परत - पूर्ण px इतकी (zoom नंतर), म्हणजे खालचे टेबल फक्त खाली सरकते, रेषा तशाच */
+    var els = document.querySelectorAll('.n8h-extra');
+    for (var i = 0; i < els.length; i++) {
+        var z = 1;
+        for (var p = els[i]; p && p !== document.documentElement; p = p.parentElement) { var v = parseFloat(p.style.zoom); if (v > 0) z *= v; }
+        els[i].style.height = ((Math.round(15 * z) + 0.005) / z) + 'px';
+    }
+    document.documentElement.classList.remove('n8h-fitting'); });</script>
 <script src="/report_assets/page_numbers.js?v=2"></script>
 <script>
 /* नमुना-8 नकाशा चौकट: बांधकामाचा मजकूर चौकटीबाहेर / "खुली जागा" वर जाऊ नये. चौकटीचा आकार बदलत नाही -

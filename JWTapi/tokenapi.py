@@ -814,6 +814,11 @@ def download_and_replace_all_tables(db: Session = Depends(database.get_db)):
             defaults_filled = apply_new_column_defaults()
         except Exception as defaults_error:
             defaults_filled = {"error": str(defaults_error)}
+        try:
+            from Utility.db_indexes import ensure_speed_indexes
+            ensure_speed_indexes()
+        except Exception as index_error:
+            print("Speed indexes after import failed:", index_error)
         # मालमत्ता QR: सगळा डेटा बदलला - triggers पुन्हा (Utility/qr_cache.py), सगळे QR पुन्हा तपासले जातील
         try:
             from Utility.qr_cache import ensure_qr_cache

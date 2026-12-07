@@ -58,7 +58,8 @@
             th, td {
                 font-size: 13px;
                 padding: 1px 5px;
-                line-height: 1.25;
+                /* Dec-2026: शेवटची "एकूण" ओळ वाढली - दोन्ही प्रती एका A4 वर राहाव्यात म्हणून 1.25 -> 1.15 */
+                line-height: 1.15;
             }
             .qr-box {
                 width: 56px !important;
@@ -74,6 +75,15 @@
             .copy-separator {
                 margin: 3mm 0 !important;
             }
+        }
+            /* QR मोठे (क्लायंट 2-डिसें 2026 - कागदावर स्कॅन): जुने QR बॉक्स/मथळे जागेवरच पण अदृश्य - पावतीचे रकाने/ओळी/पान तसेच. खरे QR 68px मोकळ्या जागेत absolute (मोजलेली जागा), मथळा 6px. */
+        .qrb { display: none; }
+        @media print {
+        .qrb-ghost { visibility: hidden; }
+        .qrb { position: absolute; left: 1px; top: -2px; display: flex; gap: 4px; width: max-content; white-space: nowrap; visibility: visible; line-height: 1.2; text-align: center; }
+        .qrb .qrb-cell { display: block; flex: none; }
+        span.qrb span.qrb-cell > img { width: 68px !important; height: 68px !important; object-fit: contain; display: block; margin: 0; border: none; }
+        .qrb .qrb-cap { display: block; font-size: 6px; line-height: 1.2; margin-top: 1px; font-weight: bold; }
         }
     </style>
 <style>/* ब्राउझरचा स्वतःचा header/footer (तारीख, शीर्षक, "localhost..." पत्ता, पान क्र.) प्रिंटवर येऊ नये - रिकामे page-margin boxes (Chrome/Edge 131+). जुन्या ब्राउझरमध्ये हा नियम दुर्लक्षित होतो. */ @page { @top-center { content: ""; } @bottom-center { content: ""; } }</style>
@@ -206,7 +216,7 @@
                 <td class="center bold" style="vertical-align: middle;">
                     <div style="display:flex; justify-content:center; align-items:flex-start; gap:14px; padding-left:60px;">
                 {% if record.QRcodeURL %}
-                    <div style="text-align:center;">
+                    <div class="qrb-ghost" style="text-align:center; position:relative;"><span class="qrb">{% if record.QRcodeURL %}<span class="qrb-cell"><img src="{{ record.QRcodeURL }}" /><span class="qrb-cap">मालमत्ता QR</span></span>{% endif %}{% if record.houseTaxQrUrl %}<span class="qrb-cell"><img src="{{ record.houseTaxQrUrl }}" /><span class="qrb-cap">घर कर</span></span>{% endif %}{% if record.waterTaxQrUrl %}<span class="qrb-cell"><img src="{{ record.waterTaxQrUrl }}" /><span class="qrb-cap">पाणी कर</span></span>{% endif %}</span>
                         <div class="qr-box" style="border: 1px solid #000; width: 80px; height: 80px; margin: 0 auto; display:flex; align-items:center; justify-content:center; overflow:hidden;">
                             <img class="qr-img" src="{{ record.QRcodeURL }}" style="width: 80px; height: 80px; object-fit: contain;" />
                         </div>
@@ -214,7 +224,7 @@
                     </div>
                 {% endif %}
                 {% if record.houseTaxQrUrl %}
-                    <div style="text-align:center;">
+                    <div class="qrb-ghost" style="text-align:center; position:relative;">{% if not record.QRcodeURL %}<span class="qrb">{% if record.QRcodeURL %}<span class="qrb-cell"><img src="{{ record.QRcodeURL }}" /><span class="qrb-cap">मालमत्ता QR</span></span>{% endif %}{% if record.houseTaxQrUrl %}<span class="qrb-cell"><img src="{{ record.houseTaxQrUrl }}" /><span class="qrb-cap">घर कर</span></span>{% endif %}{% if record.waterTaxQrUrl %}<span class="qrb-cell"><img src="{{ record.waterTaxQrUrl }}" /><span class="qrb-cap">पाणी कर</span></span>{% endif %}</span>{% endif %}
                         <div class="qr-box" style="border: 1px solid #000; width: 80px; height: 80px; margin: 0 auto; display:flex; align-items:center; justify-content:center; overflow:hidden;">
                             <img class="qr-img" src="{{ record.houseTaxQrUrl }}" style="width: 80px; height: 80px; object-fit: contain;" />
                         </div>
@@ -222,7 +232,7 @@
                     </div>
                 {% endif %}
                 {% if record.waterTaxQrUrl %}
-                    <div style="text-align:center;">
+                    <div class="qrb-ghost" style="text-align:center; position:relative;">{% if not record.QRcodeURL and not record.houseTaxQrUrl %}<span class="qrb">{% if record.QRcodeURL %}<span class="qrb-cell"><img src="{{ record.QRcodeURL }}" /><span class="qrb-cap">मालमत्ता QR</span></span>{% endif %}{% if record.houseTaxQrUrl %}<span class="qrb-cell"><img src="{{ record.houseTaxQrUrl }}" /><span class="qrb-cap">घर कर</span></span>{% endif %}{% if record.waterTaxQrUrl %}<span class="qrb-cell"><img src="{{ record.waterTaxQrUrl }}" /><span class="qrb-cap">पाणी कर</span></span>{% endif %}</span>{% endif %}
                         <div class="qr-box" style="border: 1px solid #000; width: 80px; height: 80px; margin: 0 auto; display:flex; align-items:center; justify-content:center; overflow:hidden;">
                             <img class="qr-img" src="{{ record.waterTaxQrUrl }}" style="width: 80px; height: 80px; object-fit: contain;" />
                         </div>
@@ -285,7 +295,7 @@
                 <td></td>
                 <td></td>
             </tr>
-            {% set default_tax_names = ['घर कर', 'दिवा कर', 'आरोग्य कर', 'सामान्य पाणी कर', 'विशेष पाणी कर', 'सफाई कर', 'शौचालय कर', 'नोटीस फी', 'वारंट फी', 'एकूण देय रक्कम', 'सवलत / सूट असल्यास', 'सूट नंतर एकूण देय रक्कम'] %}
+            {% set default_tax_names = ['घर कर', 'दिवा कर', 'आरोग्य कर', 'सामान्य पाणी कर', 'विशेष पाणी कर', 'सफाई कर', 'शौचालय कर', 'नोटीस फी', 'वारंट फी', 'एकूण देय रक्कम', 'सवलत / सूट असल्यास', 'सूट नंतर एकूण देय रक्कम', 'एकूण'] %}
             {% set thakit_total = (record.vasuliGhar or 0) + (record.vasuliDiva or 0) + (record.vasuliAarogyaKar or 0) + (record.vasuliSapanikar or 0) + (record.vasuliVpanikar or 0) + (record.vasuliCleaningTax or 0) + (record.vasuliToiletTax or 0) %}
             {% set dand_total = (record.vasuliDand or 0) %}
             {# नोटीस / वारंट फी - पावतीत जमा झालेली फी चालू रकान्यात (९ क प्रमाणे) आणि एकूण / अक्षरी रकमेत.
@@ -302,7 +312,7 @@
             {% set ns = namespace(deduction=0) %}
 
 {% for tax in tax_names %}
-<tr>
+<tr{% if tax == 'एकूण' %} class="bold"{% endif %}>
     <td>{{ tax }}{% if tax == 'सवलत / सूट असल्यास' and sut_amt > 0 %} ({{ sut_pct | amount }}%){% endif %}</td>
     {% if tax == 'नोटीस फी' or tax == 'वारंट फी' %}
         {% set fee_paid = (record.vasuliNoticeFee if tax == 'नोटीस फी' else record.vasuliWarrantFee) or 0 %}
@@ -324,7 +334,8 @@
         <td class="right">{{ (chalu_total) | amount }}</td>
         <td class="right">{{ (ekun_total) | amount }}</td>
         <td class="right balance-col">{{ (record.remainingTotal if record.remainingTotal is not none else 0) | amount }}</td>
-    {% elif tax == 'सूट नंतर एकूण देय रक्कम' %}
+    {# 'एकूण' (शेवटची ओळ) = 'सूट नंतर एकूण देय रक्कम' च्याच रकमा, सगळ्या रकान्यांत #}
+    {% elif tax == 'सूट नंतर एकूण देय रक्कम' or tax == 'एकूण' %}
         <td class="right">{{ (thakit_total) | amount }}</td>
         <td class="right">{{ (dand_total) | amount }}</td>
         <td class="right">{{ (chalu_total) | amount }}</td>

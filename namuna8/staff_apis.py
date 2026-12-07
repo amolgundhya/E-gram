@@ -2,7 +2,7 @@ import io
 import os
 import re
 import time
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, UploadFile, File, Form, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from PIL import Image as PILImage
@@ -120,6 +120,38 @@ def export_staff_xlsx(gram_panchayat_id: int = Query(...), db: Session = Depends
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": 'attachment; filename="gp_staff.xlsx"'},
     )
+
+
+# Print / PDF - इतर रिपोर्ट्स (नमुना-8 / 9K) सारखं: HTML Documents\grampanchayat\reports\output.html मध्ये लिहितो,
+# frontend /reports/output.html उघडतो. आधी window.open("") + document.write (about:blank popup) होतं - क्लायंटकडे
+# popup/external browser मध्ये उघडत नव्हतं, आणि footer ला "about:blank" येत होतं.
+@router.post("/print")
+def print_staff(payload: dict = Body(...), db: Session = Depends(get_db)):
+    gram_panchayat_id = payload.get("gram_panchayat_id")
+    if gram_panchayat_id is None:
+        raise HTTPException(status_code=400, detail="gram_panchayat_id आवश्यक आहे.")
+    rows = db.query(GramPanchayatStaff).filter(
+        GramPanchayatStaff.gram_panchayat_id == gram_panchayat_id
+    ).order_by(GramPanchayatStaff.id).all()
+
+    from jinja2 import Environment, FileSystemLoader
+    template_dir = os.path.join(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')), 'templates', 'Namuna8')
+    env = Environment(loader=FileSystemLoader(template_dir), autoescape=True)
+    html = env.get_template('staffPrint.html').render(
+        gp_name=payload.get("gp_name") or "",
+        rows=[{
+            "photo": obj.photo,
+            "is_pdf": bool(obj.photo) and obj.photo.lower().endswith('.pdf'),
+            "name": obj.name, "designation": obj.designation, "mobileNumber": obj.mobileNumber,
+            "tenure": obj.tenure, "duration": obj.duration, "email": obj.email, "remarks": obj.remarks,
+        } for obj in rows],
+    )
+
+    out_dir = os.path.join(os.path.expanduser("~"), 'Documents', 'grampanchayat', 'reports')
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, 'output.html'), 'w', encoding='utf-8') as f:
+        f.write(html)
+    return {"success": True, "message": "Output file is created"}
 
 
 @router.post("/", response_model=schemas.StaffRead)
