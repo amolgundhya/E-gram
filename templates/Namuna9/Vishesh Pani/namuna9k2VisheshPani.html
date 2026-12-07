@@ -10,8 +10,8 @@
         padding: 0;
       }
       /* एक .report-grid = एक A4 पान (2x2 - दोन मालमत्ता, प्रत्येकी दोन प्रती). पानाची
-         उंची/रुंदी ठराविक (mm) आणि overflow hidden, जेणेकरून खालची पावती पुढच्या पानावर
-         सांडत नाही (आधी 4 मालमत्ता = 3 पानं होत होती). */
+         उंची/रुंदी ठराविक (mm मध्ये) आणि overflow hidden, जेणेकरून खालची पावती पुढच्या
+         पानावर सांडत नाही. */
       .report-grid {
         display: grid;
         grid-template-columns: 105mm 105mm;
@@ -30,37 +30,74 @@
           break-before: page;
       }
       .report-cell {
-        position: relative;
         padding: 3mm;
         box-sizing: border-box;
         overflow: hidden;
-        background: #fff;
+      }
+      .report-cell.left {
+        border-right: 1px dashed #000;
+      }
+      .report-cell.top {
+        border-bottom: 1px dashed #000;
       }
       .outer-border {
         border: 1.5px solid #000;
-        background: #fff;
-        position: relative;
-        margin: 0;
-        padding-bottom: 3px;
+        padding: 2px 3px 4px 3px;
         box-sizing: border-box;
       }
-      .dashed-vertical {
-        position: absolute;
-        top: 0;
-        right: 0;
-        width: 0;
-        height: 100%;
-        border-right: 1px dashed #000;
-        z-index: 2;
+      .qr-box {
+        display: inline-block;
+        text-align: center;
+        margin-left: 3px;
+        vertical-align: top;
       }
-      .dashed-horizontal {
+      .qr-box img,
+      .qr-box .qr-empty {
+        width: 36px;
+        height: 36px;
+        object-fit: contain;
+        border: 1px solid #000;
+        display: block;
+      }
+      .qr-box div {
+        font-size: 7px;
+      }
+      /* QR मोठे (क्लायंट 2-डिसें 2026 - कागदावर स्कॅन): जुने 36px बॉक्स जागेवरच पण अदृश्य
+         (qr-ghost) - त्यामुळे मथळ्याचे रकाने/ओळीची उंची/पान अगदी तसेच राहते. खरे QR 49px (~13mm)
+         शेवटच्या बॉक्सवर absolute (qr-big) - फक्त आजूबाजूच्या रिकाम्या जागेत (डावीकडे, वर ~1mm). */
+      .qr-ghost {
+        position: relative;
+      }
+      .qr-ghost > .qr-empty,
+      .qr-ghost > .bold {
+        visibility: hidden;
+      }
+      .qr-box .qr-big {
         position: absolute;
-        left: 0;
-        bottom: 0;
-        width: 100%;
-        height: 0;
-        border-bottom: 1px dashed #000;
-        z-index: 2;
+        top: -2px;
+        right: -1px;
+        display: flex;
+        gap: 3px;
+        width: max-content;
+        white-space: nowrap;
+      }
+      .qr-box .qr-big .qr-cell {
+        display: block;
+        flex: none;
+        text-align: center;
+      }
+      .qr-box .qr-big img {
+        width: 49px;
+        height: 49px;
+        object-fit: contain;
+        border: none;
+        display: block;
+      }
+      .qr-box .qr-big .qr-cap {
+        display: block;
+        font-size: 6px;
+        line-height: 1.2;
+        font-weight: bold;
       }
       table {
         border-collapse: collapse;
@@ -71,6 +108,11 @@
         border: 1px solid #000;
         padding: 1px 3px;
         font-size: 10.5px;
+      }
+      /* प्रत्येक कॉपी अर्ध्या पानाच्या रुंदीत बसते (2-column grid) - साल/दिनांक/कराचे
+         नाव सारखा मजकूर मध्येच तुटू नये म्हणून नो-रॅप. */
+      .no-wrap {
+        white-space: nowrap;
       }
       .no-border {
         border: none !important;
@@ -86,6 +128,7 @@
       }
       .header-table td {
         border: none;
+        padding: 0 3px;
       }
       .sub-header {
         font-size: 18px;
@@ -102,13 +145,11 @@
         z-index: 0;
         pointer-events: none;
       }
-      /* सहीसाठी जागा (साधा ९ क-2 प्रमाणे, 92e4b72): स्वाक्षरी ओळीच्या वर ~8mm रिकामी जागा.
-         148mm चौकटीत बिल मावत नसेल तर fit_sheets (data-fit-cells) ते चौकटीत मावेल इतकं लहान करतो -
-         खालचा भाग कापला जात नाही (क्लायंट 19-Nov: अक्षर थोडं लहान चालेल). */
+      /* सहीसाठी जागा: स्वाक्षरी ओळीच्या वर ~8mm रिकामी जागा; सहीचा फोटो असल्यास तो याच
+         जागेत बसतो (उंची वाढत नाही). 148mm सेलमध्ये बसेल इतकीच - जास्त केली तर खालचा भाग कापला जातो. */
       .signature {
         margin-top: 4px;
-        padding-right: 3px;
-        font-size: 10.5px;
+        font-size: 11px;
         text-align: right;
         min-height: 12mm;
         display: flex;
@@ -125,6 +166,10 @@
         body {
           margin: 0;
         }
+        /* शिल्लक बाकी (Balance) कॉलम फक्त स्क्रीनवर, प्रिंटमध्ये नाही (सहीसाठी जागा) */
+        .balance-col {
+          display: none !important;
+        }
         #toolbar {
           display: none !important;
         }
@@ -139,6 +184,9 @@
       @media screen {
         body {
           background: #e6e6e6;
+        }
+        .report-grid {
+          box-shadow: 0 0 4px rgba(0, 0, 0, 0.3);
         }
       }
     </style>
@@ -437,527 +485,148 @@
         }, 0);
       };
     </script>
+    {# विशेष पाणी / विशेष पाणी (सफाई कर सह) 9K2 - सुपर 9K2 (Regular/namuna9k2.html) सारखीच मांडणी, QR, मजकूर (7-डिसें 2026).
+       फक्त रकमा विशेष पाणी API च्या (एकूण = recoverableAmounts.total). #}
+    {# एक पावती (एक प्रत). मथळा 9K प्रमाणेच: मालमत्ता QR नेहमी, घर कर / पाणी कर QR फक्त
+       Master setting (Bank Scanner) चालू असेल तर. #}
+    {% macro receipt(rec, tax_names) %}
+    <div class="outer-border">
+      <table class="header-table" style="width: 100%">
+        <tr>
+          <td class="bold" style="font-size: 9px; line-height: 1.5; vertical-align: middle; padding: 0 2px">
+            ग्रामपंचायत : {{ rec.gramPanchayat or '' }}<br />
+            गाव/मोहल्ला : {{ rec.village or '' }}<br />
+            तालुका : {{ rec.taluka or '' }}<br />
+            जिल्हा : {{ rec.district or '' }}
+          </td>
+          <td class="center bold no-wrap" style="font-size: 9px; line-height: 1.4; vertical-align: middle; padding: 0 2px">
+            नमुना ९ क<br />
+            नियम ३२ (५) पहा<br />
+            करांची मागणी पावती<br />
+            साल : {{ rec.yearSlap or '' }}
+          </td>
+          <td class="no-wrap" style="text-align: right; vertical-align: middle; padding: 0">
+            {% set qrs = [] %}
+            {% if rec.propertyQrUrl %}{% set _ = qrs.append((rec.propertyQrUrl ~ '&fmt=3&qz=2', 'मालमत्ता')) %}{% endif %}
+            {% if rec.houseTaxQrUrl %}{% set _ = qrs.append((rec.houseTaxQrUrl, 'घर कर')) %}{% endif %}
+            {% if rec.waterTaxQrUrl %}{% set _ = qrs.append((rec.waterTaxQrUrl, 'पाणी कर')) %}{% endif %}
+            {% for qr_url, qr_label in qrs %}
+            <span class="qr-box qr-ghost"><span class="qr-empty"></span><div class="bold">{{ qr_label }}</div>{% if loop.last %}<span class="qr-big">{% for big_url, big_label in qrs %}<span class="qr-cell"><img data-src="{{ big_url }}" /><span class="qr-cap">{{ big_label }}</span></span>{% endfor %}</span>{% endif %}</span>
+            {% else %}
+            <span class="qr-box"><span class="qr-empty"></span></span>
+            {% endfor %}
+          </td>
+        </tr>
+      </table>
+      {# मालमत्ता क्र. / पावती क्र. लांब (8 पेक्षा जास्त अक्षरे, उदा. "सर्वे न 17/13 पैकी प्लॉट न 51") असेल तर मथळ्याचे रकाने ठरलेल्या रुंदीचे (table-layout: fixed) आणि तो मजकूर स्वतःच्याच रकान्यात पुढच्या ओळीवर जातो - बाकीचा मथळा (ग्रामपंचायत/गाव/जिल्हा/अनुक्रमांक) दाबला जात नाही. लहान क्रमांकासाठी आधीसारखेच. #}
+      {% set pn_long = ((rec.propertyNumber or '')|string|length > 8) %}
+      <table class="header-table" style="width: 100%{% if pn_long %}; table-layout: fixed{% endif %}">
+        <tr>
+          <td class="bold" style="width: 50%">अनुक्रमांक : {{ rec.anuKramank or '' }}</td>
+          <td class="bold"{% if pn_long %} style="word-wrap: break-word; overflow-wrap: anywhere;"{% endif %}>मालमत्ता क्र. : {{ rec.propertyNumber or '' }}</td>
+        </tr>
+        <tr>
+          <td class="bold"{% if pn_long %} style="word-wrap: break-word; overflow-wrap: anywhere;"{% endif %}>मागणीची पावती क्र. : {{ rec.propertyNumber or '' }}</td>
+          <td class="bold">दिनांक : {{ ((rec.currentDate or '') if showN9Date != 'false' else '') | dmy }}</td>
+        </tr>
+        <tr>
+          <td colspan="2" class="bold">मालकाचे नाव : {{ rec.ownerName or '' }}</td>
+        </tr>
+        <tr>
+          <td colspan="2" class="bold">भोगवटदार : {{ rec.occupantName or '' }}</td>
+        </tr>
+      </table>
+      {% if rec.exServicemanTip %}
+      <div style="font-size: 8px; text-align: center; border: 1px solid #000">
+        (टीप: आजी / माजी सैनिकांना ग्रामपंचायत मालमत्ता करातून सूट देण्याबाबत शासन परिपत्रक व्हीपीएम-2020/प्र.क्र.93/पंरा-4, दि. 18 ऑगस्ट 2020 नुसार.)
+      </div>
+      {% endif %}
+      <table style="margin-top: 2px; width: 100%">
+        <tr class="center bold">
+          <td rowspan="3">कराचे नाव</td>
+          <td colspan="4">वसूल पात्र रकमा</td>
+          <td rowspan="3" class="balance-col">शिल्लक बाकी<br />(Balance)</td>
+        </tr>
+        <tr class="center bold">
+          <td colspan="2">मागील बाकी (रुपये = पै.)</td>
+          <td>चालू (रुपये = पै.)</td>
+          <td>एकूण (रुपये = पै.)</td>
+        </tr>
+        <tr class="center bold">
+          <td>मागील</td>
+          <td>दंड</td>
+          <td></td>
+          <td></td>
+        </tr>
+        {% set totals = namespace(magil=0, dand=0, current=0, ekun=0) %}
+        {% for tax in tax_names %}
+          {% if (tax == 'नोटीस फी' or tax == 'वारंट फी') %}
+          {# नोटीस/वारंट फी: ओळीत फक्त चालू/एकूण मध्ये दिसते, तशीच बेरजेतही (स्क्रीनच्या एकूण प्रमाणे).
+             Thakit8/9 मध्येही फीच असते, म्हणून मागील/दंड मध्ये धरत नाही. #}
+          {% set t_fee = rec.recoverableAmounts.current['current' ~ loop.index] or 0 %}
+          {% set totals.current = totals.current + t_fee %}
+          {% set totals.ekun = totals.ekun + t_fee %}
+          {% else %}
+          {% set t_thakit = rec.recoverableAmounts.arrears.Thakit['Thakit' ~ loop.index] or 0 %}
+          {% set t_dand = rec.recoverableAmounts.arrears.Dand['Dand' ~ loop.index] or 0 %}
+          {% set t_current = rec.recoverableAmounts.current['current' ~ loop.index] or 0 %}
+          {% set totals.magil = totals.magil + t_thakit %}
+          {% set totals.dand = totals.dand + t_dand %}
+          {% set totals.current = totals.current + t_current %}
+          {# विशेष पाणी: एकूण = API चा total (आधीच्या VP 9K2 प्रमाणेच रक्कम) #}
+          {% set totals.ekun = totals.ekun + (rec.recoverableAmounts.total['total' ~ loop.index] or 0) %}
+          {% endif %}
+        {% endfor %}
+        {% for tax in tax_names %}
+        {% set is_fee = (tax == 'नोटीस फी' or tax == 'वारंट फी') %}
+        {% set thakit_value = rec.recoverableAmounts.arrears.Thakit['Thakit' ~ loop.index] or 0 %}
+        {% set dand_value = rec.recoverableAmounts.arrears.Dand['Dand' ~ loop.index] or 0 %}
+        {% set magil_value = 0 if is_fee else thakit_value %}
+        {% set current_value = rec.recoverableAmounts.current['current' ~ loop.index] or 0 %}
+        {% set total_value = rec.recoverableAmounts.total['total' ~ loop.index] or 0 %}
+        <tr>
+          <td class="no-wrap">{{ tax }}</td>
+          <td class="right">{{ "%.2f"|format(magil_value) }}</td>
+          <td class="right">{{ "%.2f"|format(0 if is_fee else dand_value) }}</td>
+          <td class="right">{{ "%.2f"|format(current_value) }}</td>
+          <td class="right">{{ "%.2f"|format(current_value if is_fee else total_value) }}</td>
+          <td class="right balance-col">{{ "%.2f"|format(current_value if is_fee else total_value) }}</td>
+        </tr>
+        {% endfor %}
+        <tr class="bold">
+          <td>एकूण</td>
+          <td class="right">{{ "%.2f"|format(totals.magil) }}</td>
+          <td class="right">{{ "%.2f"|format(totals.dand) }}</td>
+          <td class="right">{{ "%.2f"|format(totals.current) }}</td>
+          <td class="right">{{ "%.2f"|format(totals.ekun) }}</td>
+          <td class="right balance-col">{{ "%.2f"|format(totals.ekun) }}</td>
+        </tr>
+        <tr class="bold">
+          <td colspan="6" style="border: none">दिनांक : {{ ((rec.currentDate or '') if showN9Date != 'false' else '') | dmy }}</td>
+        </tr>
+      </table>
+      <div style="font-size: 10.5px; margin-top: 3px; line-height: 1.4">
+        हे बिल आपणास प्राप्त झाल्यापासून देय रक्कमेचा भरणा 15 दिवसांच्या आत करावा.
+        अन्यथा ग्रामपंचायत अधिनियमाच्या कलम क्र. 129(2) अन्वये आपल्यावर मागणी बजावण्यात येईल
+      </div>
+      <div class="signature">
+        {% if rec.signature_image %}
+        <img src="{{ rec.signature_image }}" style="height: 24px; object-fit: contain; display: block; margin-left: auto" alt="स्वाक्षरी" />
+        {% endif %}
+        ग्रामपंचायत अधिकारी/सरपंच लिपीकाची स्वाक्षरी
+      </div>
+    </div>
+    {% endmacro %}
     <div id="mainContent">
-      {# API (visheshpani) क्रम: घर, दिवा, आरोग्य, सा.पाणी, वि.पाणी, सफाई, नोटीस, वारंट #}
-      {% set default_tax_names = ['घरकर', 'दिवाबत्ती कर', 'आरोग्य कर', 'सा.पाणीकर',
-      'वि.पाणीकर', 'सफाई कर', 'शौचालय कर', 'नोटीस फी', 'वारंट फी'] %} {% set tax_names = tax_names if
-      tax_names is defined else default_tax_names %} {% for i in range(0,
-      data|length, 2) %}
+      {% set default_tax_names = ['घरकर', 'दिवाबत्ती कर', 'आरोग्य कर', 'सा. पाणीकर', 'वि. पाणीकर', 'सफाई कर', 'शौचालय कर', 'नोटीस फी', 'वारंट फी'] %}
+      {% set tax_names = default_tax_names %}
+      {% for i in range(0, data|length, 2) %}
       <div class="report-grid">
-        <!-- Upper two reports: show data[i] -->
-        <div class="report-cell" style="border-bottom: 0; border-right: 0">
-          <div class="outer-border">
-            <table class="header-table" style="width: 100%">
-              <tr>
-                <td class="center bold" style="width: 33%; font-size: 12px; line-height: 1.5">
-                  ग्रामपंचायत : {{ data[i].gramPanchayat or '' }}<br />
-                  गाव/मोहल्ला : {{ data[i].village or '' }}<br />
-                  तालुका : {{ data[i].taluka or '' }}<br />
-                  जिल्हा : {{ data[i].district or '' }}<br />
-                  अनुक्रमांक : {{ data[i].anuKramank or '' }}
-                </td>
-                <td class="center bold" style="width: 34%; font-size: 11px">
-                  नमुना ९ क<br />
-                  नियम ३२ (५) पहा<br />
-                  करांची मागणी पावती<br />
-                  <span style="font-size: 11px; white-space: nowrap"
-                    >साल : {{ data[i].yearSlap or '' }}</span
-                  >
-                </td>
-                <td class="center bold" style="width: 33%; font-size: 11px">
-                  {# मालमत्ता QR नेहमी; घर कर / पाणी कर QR फक्त Master setting (Bank Scanner) चालू असेल तर #}
-                  <span style="display:inline-flex; gap:3px; justify-content:center; margin-bottom:2px;">
-                    {% for qr_url, qr_label in [(data[i].propertyQrUrl, 'मालमत्ता'), (data[i].houseTaxQrUrl, 'घर कर'), (data[i].waterTaxQrUrl, 'पाणी कर')] if qr_url %}
-                    <span style="display:inline-block; text-align:center;">
-                      <img data-src="{{ qr_url }}" style="width:36px; height:36px; object-fit:contain; border:1px solid #000; display:block;" />
-                      <span style="font-size:7px;">{{ qr_label }}</span>
-                    </span>
-                    {% endfor %}
-                  </span><br />
-                  <span style="white-space: nowrap">मागणीची पावती क्र : {{ data[i].propertyNumber or '' }}</span><br />
-                  <span style="white-space: nowrap">दिनांक : {{ ((data[i].currentDate or '') if showN9Date != 'false' else '') | dmy }}</span>
-                </td>
-              </tr>
-            </table>
-            <table style="margin-top: 2px; width: 100%">
-              <tr>
-                <td colspan="2" class="bold" style="border: none">
-                  श्री {{ data[i].ownerName or '' }} <br />
-                  <span> भोगवटदार : {{ data[i].occupantName or '' }}</span>
-                </td>
-              </tr>
-            </table>
-            <table style="margin-top: 2px; width: 100%">
-              <tr class="center bold">
-                <td rowspan="3">कराचे नाव</td>
-                <td colspan="4">वसूल पात्र रकमा</td>
-              </tr>
-              <tr class="center bold">
-                <td colspan="2">मागील बाकी (रुपये = पै.)</td>
-                <td>चालू (रुपये = पै.)</td>
-                <td>एकूण (रुपये = पै.)</td>
-              </tr>
-              <tr class="center bold">
-                <td>मागील</td>
-                <td>दंड</td>
-                <td></td>
-                <td></td>
-              </tr>
-              {% set ns = namespace(deduction=0) %} {% set totals = namespace(magil=0, dand=0, current=0, ekun=0) %} {% for tax in tax_names %}
-              <tr>
-                <td>{{ tax }}</td>
-                <td class="right">
-                  {{ "%.2f"|format((0) if (tax == 'नोटीस फी' or tax == 'वारंट फी') else (data[i].recoverableAmounts.arrears.Thakit['Thakit' ~ loop.index] or 0)) }}
-                </td>
-                <td class="right">
-                  {{ "%.2f"|format((0) if (tax == 'नोटीस फी' or tax == 'वारंट फी') else (data[i].recoverableAmounts.arrears.Dand['Dand' ~ loop.index] or 0)) }}
-                </td>
-
-                {% set current_value =
-                data[i].recoverableAmounts.current['current' ~ loop.index] or 0
-                %} {% set total_value = data[i].recoverableAmounts.total['total'
-                ~ loop.index] or 0 %}
-
-                <td class="right">
-                  {{ "%.2f"|format(current_value) }}
-                </td>
-                <td class="right">
-                  {{ "%.2f"|format((current_value) if (tax == 'नोटीस फी' or tax == 'वारंट फी') else total_value) }}
-                </td>
-
-                {% if not (tax == 'नोटीस फी' or tax == 'वारंट फी') %}{% set totals.magil = totals.magil + (data[i].recoverableAmounts.arrears.Thakit['Thakit' ~ loop.index] or 0) %}{% set totals.dand = totals.dand + (data[i].recoverableAmounts.arrears.Dand['Dand' ~ loop.index] or 0) %}{% set totals.current = totals.current + current_value %}{% set totals.ekun = totals.ekun + total_value %}{% else %}{% set totals.current = totals.current + current_value %}{% set totals.ekun = totals.ekun + current_value %}{% endif %}
-                {% if (tax == 'नोटीस फी' and noticeFee == 'false') %} {% set
-                ns.deduction = ns.deduction + total_value %} {% elif (tax ==
-                'वारंट फी' and warrantFee == 'false') %} {% set ns.deduction =
-                ns.deduction + total_value %} {% endif %}
-              </tr>
-              {% endfor %}
-              <tr class="bold">
-                <td style="white-space: nowrap">एकूण (दिनांक : {{ ((data[i].currentDate or '') if showN9Date != 'false' else '') | dmy }})</td>
-                <td class="right">{{ "%.2f"|format(totals.magil) }}</td>
-                <td class="right">{{ "%.2f"|format(totals.dand) }}</td>
-                <td class="right">{{ "%.2f"|format(totals.current) }}</td>
-                <td class="right">{{ "%.2f"|format(totals.ekun) }}</td>
-              </tr>
-            </table>
-            {% set kmap = (data[i]['कराचे नाव'] if data[i]['कराचे नाव'] is
-            defined else {}) %} {% set _sum = (kmap.get('घरकर',0) +
-            kmap.get('दिवाबत्ती कर',0) + kmap.get('आरोग्य कर',0) +
-            kmap.get('सा.पाणीकर',0) + kmap.get('वि.पाणीकर',0) + kmap.get('नोटीस
-            फी',0) + kmap.get('वारंट फी',0)) %} {% if _sum > 0 %}
-            <table
-              style="margin-top: 6px; width: 100%; border-collapse: collapse"
-            >
-              <tr class="center bold">
-                <td>कराचे नाव</td>
-                <td>रक्कम</td>
-              </tr>
-              {% set taxes = ['घरकर','दिवाबत्ती कर','आरोग्य
-              कर','सा.पाणीकर','वि.पाणीकर','नोटीस फी','वारंट फी'] %} {% for t in
-              taxes %}
-              <tr>
-                <td>{{ t }}</td>
-                <td class="right">{{ kmap.get(t, 0) }}</td>
-              </tr>
-              {% endfor %}
-            </table>
-            {% endif %}
-            <div style="font-size: 10px; margin-top: 3px; padding: 0 3px; line-height: 1.4">
-              हे बिल आपणास प्राप्त झाल्यापासून देय रकमांचा भरणा १५ दिवसांचे आत
-              करावा अन्यथा ग्रामपंचायत अधिनियमच्या कलम क्र.१२९(२) अन्वये
-              आपल्यावर मागणी बजावण्यात येईल
-            </div>
-            <div class="signature">
-              {# सही: साधा ९ क-2 प्रमाणे (उंची 24px, स्वाक्षरी ओळीच्या वर, .signature च्या 12mm जागेत) - क्लायंट 21-Nov #}
-              {% if data[i].signature_image %}
-              <img src="{{ data[i].signature_image }}" style="height: 24px; object-fit: contain; display: block; margin-left: auto" alt="स्वाक्षरी" />
-              {% endif %}
-              ग्रामपंचायत अधिकारी/सरपंच लिपीकाची स्वाक्षरी
-            </div>
-          </div>
-          <div class="dashed-vertical"></div>
-          <div class="dashed-horizontal"></div>
-        </div>
-        <div class="report-cell" style="border-bottom: 0">
-          <div class="outer-border">
-            <table class="header-table" style="width: 100%">
-              <tr>
-                <td class="center bold" style="width: 33%; font-size: 12px; line-height: 1.5">
-                  ग्रामपंचायत : {{ data[i].gramPanchayat or '' }}<br />
-                  गाव/मोहल्ला : {{ data[i].village or '' }}<br />
-                  तालुका : {{ data[i].taluka or '' }}<br />
-                  जिल्हा : {{ data[i].district or '' }}<br />
-                  अनुक्रमांक : {{ data[i].anuKramank or '' }}
-                </td>
-                <td class="center bold" style="width: 34%; font-size: 11px">
-                  नमुना ९ क<br />
-                  नियम ३२ (५) पहा<br />
-                  करांची मागणी पावती<br />
-                  <span style="font-size: 11px; white-space: nowrap"
-                    >साल : {{ data[i].yearSlap or '' }}</span
-                  >
-                </td>
-                <td class="center bold" style="width: 33%; font-size: 11px">
-                  {# मालमत्ता QR नेहमी; घर कर / पाणी कर QR फक्त Master setting (Bank Scanner) चालू असेल तर #}
-                  <span style="display:inline-flex; gap:3px; justify-content:center; margin-bottom:2px;">
-                    {% for qr_url, qr_label in [(data[i].propertyQrUrl, 'मालमत्ता'), (data[i].houseTaxQrUrl, 'घर कर'), (data[i].waterTaxQrUrl, 'पाणी कर')] if qr_url %}
-                    <span style="display:inline-block; text-align:center;">
-                      <img data-src="{{ qr_url }}" style="width:36px; height:36px; object-fit:contain; border:1px solid #000; display:block;" />
-                      <span style="font-size:7px;">{{ qr_label }}</span>
-                    </span>
-                    {% endfor %}
-                  </span><br />
-                  <span style="white-space: nowrap">मागणीची पावती क्र : {{ data[i].propertyNumber or '' }}</span><br />
-                  <span style="white-space: nowrap">दिनांक : {{ ((data[i].currentDate or '') if showN9Date != 'false' else '') | dmy }}</span>
-                </td>
-              </tr>
-            </table>
-            <table style="margin-top: 2px; width: 100%">
-              <tr>
-                <td colspan="2" class="bold" style="border: none">
-                  श्री {{ data[i].ownerName or '' }} <br />
-                  <span> भोगवटदार : {{ data[i].occupantName or '' }}</span>
-                </td>
-              </tr>
-            </table>
-            <table style="margin-top: 2px; width: 100%">
-              <tr class="center bold">
-                <td rowspan="3">कराचे नाव</td>
-                <td colspan="4">वसूल पात्र रकमा</td>
-              </tr>
-              <tr class="center bold">
-                <td colspan="2">मागील बाकी (रुपये = पै.)</td>
-                <td>चालू (रुपये = पै.)</td>
-                <td>एकूण (रुपये = पै.)</td>
-              </tr>
-              <tr class="center bold">
-                <td>मागील</td>
-                <td>दंड</td>
-                <td></td>
-                <td></td>
-              </tr>
-              {% set ns = namespace(deduction=0) %} {% set totals = namespace(magil=0, dand=0, current=0, ekun=0) %} {% for tax in tax_names %}
-              <tr>
-                <td>{{ tax }}</td>
-                <td class="right">
-                  {{ "%.2f"|format((0) if (tax == 'नोटीस फी' or tax == 'वारंट फी') else (data[i].recoverableAmounts.arrears.Thakit['Thakit' ~ loop.index] or 0)) }}
-                </td>
-                <td class="right">
-                  {{ "%.2f"|format((0) if (tax == 'नोटीस फी' or tax == 'वारंट फी') else (data[i].recoverableAmounts.arrears.Dand['Dand' ~ loop.index] or 0)) }}
-                </td>
-
-                {% set current_value =
-                data[i].recoverableAmounts.current['current' ~ loop.index] or 0
-                %} {% set total_value = data[i].recoverableAmounts.total['total'
-                ~ loop.index] or 0 %}
-
-                <td class="right">
-                  {{ "%.2f"|format(current_value) }}
-                </td>
-                <td class="right">
-                  {{ "%.2f"|format((current_value) if (tax == 'नोटीस फी' or tax == 'वारंट फी') else total_value) }}
-                </td>
-
-                {% if not (tax == 'नोटीस फी' or tax == 'वारंट फी') %}{% set totals.magil = totals.magil + (data[i].recoverableAmounts.arrears.Thakit['Thakit' ~ loop.index] or 0) %}{% set totals.dand = totals.dand + (data[i].recoverableAmounts.arrears.Dand['Dand' ~ loop.index] or 0) %}{% set totals.current = totals.current + current_value %}{% set totals.ekun = totals.ekun + total_value %}{% else %}{% set totals.current = totals.current + current_value %}{% set totals.ekun = totals.ekun + current_value %}{% endif %}
-                {% if (tax == 'नोटीस फी' and noticeFee == 'false') %} {% set
-                ns.deduction = ns.deduction + total_value %} {% elif (tax ==
-                'वारंट फी' and warrantFee == 'false') %} {% set ns.deduction =
-                ns.deduction + total_value %} {% endif %}
-              </tr>
-              {% endfor %}
-              <tr class="bold">
-                <td style="white-space: nowrap">एकूण (दिनांक : {{ ((data[i].currentDate or '') if showN9Date != 'false' else '') | dmy }})</td>
-                <td class="right">{{ "%.2f"|format(totals.magil) }}</td>
-                <td class="right">{{ "%.2f"|format(totals.dand) }}</td>
-                <td class="right">{{ "%.2f"|format(totals.current) }}</td>
-                <td class="right">{{ "%.2f"|format(totals.ekun) }}</td>
-              </tr>
-            </table>
-            {% set kmap2 = (data[i]['कराचे नाव'] if data[i]['कराचे नाव'] is
-            defined else {}) %} {% set _sum2 = (kmap2.get('घरकर',0) +
-            kmap2.get('दिवाबत्ती कर',0) + kmap2.get('आरोग्य कर',0) +
-            kmap2.get('सा.पाणीकर',0) + kmap2.get('वि.पाणीकर',0) +
-            kmap2.get('नोटीस फी',0) + kmap2.get('वारंट फी',0)) %} {% if _sum2 >
-            0 %}
-            <table
-              style="margin-top: 6px; width: 100%; border-collapse: collapse"
-            >
-              <tr class="center bold">
-                <td>कराचे नाव</td>
-                <td>रक्कम</td>
-              </tr>
-              {% set taxes = ['घरकर','दिवाबत्ती कर','आरोग्य
-              कर','सा.पाणीकर','वि.पाणीकर','नोटीस फी','वारंट फी'] %} {% for t in
-              taxes %}
-              <tr>
-                <td>{{ t }}</td>
-                <td class="right">{{ kmap2.get(t, 0) }}</td>
-              </tr>
-              {% endfor %}
-            </table>
-            {% endif %}
-            <div style="font-size: 10px; margin-top: 3px; padding: 0 3px; line-height: 1.4">
-              हे बिल आपणास प्राप्त झाल्यापासून देय रकमांचा भरणा १५ दिवसांचे आत
-              करावा अन्यथा ग्रामपंचायत अधिनियमच्या कलम क्र.१२९(२) अन्वये
-              आपल्यावर मागणी बजावण्यात येईल
-            </div>
-            <div class="signature">
-              {# सही: साधा ९ क-2 प्रमाणे (उंची 24px, स्वाक्षरी ओळीच्या वर, .signature च्या 12mm जागेत) - क्लायंट 21-Nov #}
-              {% if data[i].signature_image %}
-              <img src="{{ data[i].signature_image }}" style="height: 24px; object-fit: contain; display: block; margin-left: auto" alt="स्वाक्षरी" />
-              {% endif %}
-              ग्रामपंचायत अधिकारी/सरपंच लिपीकाची स्वाक्षरी
-            </div>
-          </div>
-          <div class="dashed-horizontal"></div>
-        </div>
-        <!-- Lower two reports: show data[i+1] if exists -->
-        <div class="report-cell" style="border-right: 0">
-          {% if data|length > i+1 %}
-          <div class="outer-border">
-            <table class="header-table" style="width: 100%">
-              <tr>
-                <td class="center bold" style="width: 33%; font-size: 12px; line-height: 1.5">
-                  ग्रामपंचायत : {{ data[i+1].gramPanchayat or '' }}<br />
-                  गाव/मोहल्ला : {{ data[i+1].village or '' }}<br />
-                  तालुका : {{ data[i+1].taluka or '' }}<br />
-                  जिल्हा : {{ data[i+1].district or '' }}<br />
-                  अनुक्रमांक : {{ data[i+1].anuKramank or '' }}
-                </td>
-                <td class="center bold" style="width: 34%; font-size: 11px">
-                  नमुना ९ क<br />
-                  नियम ३२ (५) पहा<br />
-                  करांची मागणी पावती<br />
-                  <span style="font-size: 11px; white-space: nowrap"
-                    >साल : {{ data[i+1].yearSlap or '' }}</span
-                  >
-                </td>
-                <td class="center bold" style="width: 33%; font-size: 11px">
-                  {# मालमत्ता QR नेहमी; घर कर / पाणी कर QR फक्त Master setting (Bank Scanner) चालू असेल तर #}
-                  <span style="display:inline-flex; gap:3px; justify-content:center; margin-bottom:2px;">
-                    {% for qr_url, qr_label in [(data[i+1].propertyQrUrl, 'मालमत्ता'), (data[i+1].houseTaxQrUrl, 'घर कर'), (data[i+1].waterTaxQrUrl, 'पाणी कर')] if qr_url %}
-                    <span style="display:inline-block; text-align:center;">
-                      <img data-src="{{ qr_url }}" style="width:36px; height:36px; object-fit:contain; border:1px solid #000; display:block;" />
-                      <span style="font-size:7px;">{{ qr_label }}</span>
-                    </span>
-                    {% endfor %}
-                  </span><br />
-                  <span style="white-space: nowrap">मागणीची पावती क्र : {{ data[i+1].propertyNumber or '' }}</span><br />
-                  <span style="white-space: nowrap">दिनांक : {{ ((data[i+1].currentDate or '') if showN9Date != 'false' else '') | dmy }}</span>
-                </td>
-              </tr>
-            </table>
-            <table style="margin-top: 2px; width: 100%">
-              <tr>
-                <td colspan="2" class="bold" style="border: none">
-                  श्री {{ data[i+1].ownerName or '' }} <br />
-                  <span> भोगवटदार : {{ data[i+1].occupantName or '' }}</span>
-                </td>
-              </tr>
-            </table>
-            <table style="margin-top: 2px; width: 100%">
-              <tr class="center bold">
-                <td rowspan="3">कराचे नाव</td>
-                <td colspan="4">वसूल पात्र रकमा</td>
-              </tr>
-              <tr class="center bold">
-                <td colspan="2">मागील बाकी (रुपये = पै.)</td>
-                <td>चालू (रुपये = पै.)</td>
-                <td>एकूण (रुपये = पै.)</td>
-              </tr>
-              <tr class="center bold">
-                <td>मागील</td>
-                <td>दंड</td>
-                <td></td>
-                <td></td>
-              </tr>
-              {% set ns = namespace(deduction=0) %} {% set totals = namespace(magil=0, dand=0, current=0, ekun=0) %} {% for tax in tax_names %}
-              <tr>
-                <td>{{ tax }}</td>
-                <td class="right">
-                  {{ "%.2f"|format((0) if (tax == 'नोटीस फी' or tax == 'वारंट फी') else (data[i+1].recoverableAmounts.arrears.Thakit['Thakit' ~ loop.index] or 0)) }}
-                </td>
-                <td class="right">
-                  {{ "%.2f"|format((0) if (tax == 'नोटीस फी' or tax == 'वारंट फी') else (data[i+1].recoverableAmounts.arrears.Dand['Dand' ~ loop.index] or 0)) }}
-                </td>
-
-                {% set current_value =
-                data[i+1].recoverableAmounts.current['current' ~ loop.index] or
-                0 %} {% set total_value =
-                data[i+1].recoverableAmounts.total['total' ~ loop.index] or 0 %}
-
-                <td class="right">
-                  {{ "%.2f"|format(current_value) }}
-                </td>
-                <td class="right">
-                  {{ "%.2f"|format((current_value) if (tax == 'नोटीस फी' or tax == 'वारंट फी') else total_value) }}
-                </td>
-
-                {% if not (tax == 'नोटीस फी' or tax == 'वारंट फी') %}{% set totals.magil = totals.magil + (data[i+1].recoverableAmounts.arrears.Thakit['Thakit' ~ loop.index] or 0) %}{% set totals.dand = totals.dand + (data[i+1].recoverableAmounts.arrears.Dand['Dand' ~ loop.index] or 0) %}{% set totals.current = totals.current + current_value %}{% set totals.ekun = totals.ekun + total_value %}{% else %}{% set totals.current = totals.current + current_value %}{% set totals.ekun = totals.ekun + current_value %}{% endif %}
-                {% if (tax == 'नोटीस फी' and noticeFee == 'false') %} {% set
-                ns.deduction = ns.deduction + total_value %} {% elif (tax ==
-                'वारंट फी' and warrantFee == 'false') %} {% set ns.deduction =
-                ns.deduction + total_value %} {% endif %}
-              </tr>
-              {% endfor %}
-              <tr class="bold">
-                <td style="white-space: nowrap">एकूण (दिनांक : {{ ((data[i+1].currentDate or '') if showN9Date != 'false' else '') | dmy }})</td>
-                <td class="right">{{ "%.2f"|format(totals.magil) }}</td>
-                <td class="right">{{ "%.2f"|format(totals.dand) }}</td>
-                <td class="right">{{ "%.2f"|format(totals.current) }}</td>
-                <td class="right">{{ "%.2f"|format(totals.ekun) }}</td>
-              </tr>
-            </table>
-            {% set kmap3 = (data[i+1]['कराचे नाव'] if data[i+1]['कराचे नाव'] is
-            defined else {}) %} {% set _sum3 = (kmap3.get('घरकर',0) +
-            kmap3.get('दिवाबत्ती कर',0) + kmap3.get('आरोग्य कर',0) +
-            kmap3.get('सा.पाणीकर',0) + kmap3.get('वि.पाणीकर',0) +
-            kmap3.get('नोटीस फी',0) + kmap3.get('वारंट फी',0)) %} {% if _sum3 >
-            0 %}
-            <table
-              style="margin-top: 6px; width: 100%; border-collapse: collapse"
-            >
-              <tr class="center bold">
-                <td>कराचे नाव</td>
-                <td>रक्कम</td>
-              </tr>
-              {% set taxes = ['घरकर','दिवाबत्ती कर','आरोग्य
-              कर','सा.पाणीकर','वि.पाणीकर','नोटीस फी','वारंट फी'] %} {% for t in
-              taxes %}
-              <tr>
-                <td>{{ t }}</td>
-                <td class="right">{{ kmap3.get(t, 0) }}</td>
-              </tr>
-              {% endfor %}
-            </table>
-            {% endif %}
-            <div style="font-size: 10px; margin-top: 3px; padding: 0 3px; line-height: 1.4">
-              हे बिल आपणास प्राप्त झाल्यापासून देय रकमांचा भरणा १५ दिवसांचे आत
-              करावा अन्यथा ग्रामपंचायत अधिनियमच्या कलम क्र.१२९(२) अन्वये
-              आपल्यावर मागणी बजावण्यात येईल
-            </div>
-            <div class="signature">
-              {# सही: साधा ९ क-2 प्रमाणे (उंची 24px, स्वाक्षरी ओळीच्या वर, .signature च्या 12mm जागेत) - क्लायंट 21-Nov #}
-              {% if data[i+1].signature_image %}
-              <img src="{{ data[i+1].signature_image }}" style="height: 24px; object-fit: contain; display: block; margin-left: auto" alt="स्वाक्षरी" />
-              {% endif %}
-              ग्रामपंचायत अधिकारी/सरपंच लिपीकाची स्वाक्षरी
-            </div>
-          </div>
-          <div class="dashed-vertical"></div>
-          {% endif %}
-        </div>
-        <div class="report-cell">
-          {% if data|length > i+1 %}
-          <div class="outer-border">
-            <table class="header-table" style="width: 100%">
-              <tr>
-                <td class="center bold" style="width: 33%; font-size: 12px; line-height: 1.5">
-                  ग्रामपंचायत : {{ data[i+1].gramPanchayat or '' }}<br />
-                  गाव/मोहल्ला : {{ data[i+1].village or '' }}<br />
-                  तालुका : {{ data[i+1].taluka or '' }}<br />
-                  जिल्हा : {{ data[i+1].district or '' }}<br />
-                  अनुक्रमांक : {{ data[i+1].anuKramank or '' }}
-                </td>
-                <td class="center bold" style="width: 34%; font-size: 11px">
-                  नमुना ९ क<br />
-                  नियम ३२ (५) पहा<br />
-                  करांची मागणी पावती<br />
-                  <span style="font-size: 11px; white-space: nowrap"
-                    >साल : {{ data[i+1].yearSlap or '' }}</span
-                  >
-                </td>
-                <td class="center bold" style="width: 33%; font-size: 11px">
-                  {# मालमत्ता QR नेहमी; घर कर / पाणी कर QR फक्त Master setting (Bank Scanner) चालू असेल तर #}
-                  <span style="display:inline-flex; gap:3px; justify-content:center; margin-bottom:2px;">
-                    {% for qr_url, qr_label in [(data[i+1].propertyQrUrl, 'मालमत्ता'), (data[i+1].houseTaxQrUrl, 'घर कर'), (data[i+1].waterTaxQrUrl, 'पाणी कर')] if qr_url %}
-                    <span style="display:inline-block; text-align:center;">
-                      <img data-src="{{ qr_url }}" style="width:36px; height:36px; object-fit:contain; border:1px solid #000; display:block;" />
-                      <span style="font-size:7px;">{{ qr_label }}</span>
-                    </span>
-                    {% endfor %}
-                  </span><br />
-                  <span style="white-space: nowrap">मागणीची पावती क्र : {{ data[i+1].propertyNumber or '' }}</span><br />
-                  <span style="white-space: nowrap">दिनांक : {{ ((data[i+1].currentDate or '') if showN9Date != 'false' else '') | dmy }}</span>
-                </td>
-              </tr>
-            </table>
-            <table style="margin-top: 2px; width: 100%">
-              <tr>
-                <td colspan="2" class="bold" style="border: none">
-                  श्री {{ data[i+1].ownerName or '' }} <br />
-                  <span> भोगवटदार : {{ data[i+1].occupantName or '' }}</span>
-                </td>
-              </tr>
-            </table>
-            <table style="margin-top: 2px; width: 100%">
-              <tr class="center bold">
-                <td rowspan="3">कराचे नाव</td>
-                <td colspan="4">वसूल पात्र रकमा</td>
-              </tr>
-              <tr class="center bold">
-                <td colspan="2">मागील बाकी (रुपये = पै.)</td>
-                <td>चालू (रुपये = पै.)</td>
-                <td>एकूण (रुपये = पै.)</td>
-              </tr>
-              <tr class="center bold">
-                <td>मागील</td>
-                <td>दंड</td>
-                <td></td>
-                <td></td>
-              </tr>
-              {% set ns = namespace(deduction=0) %} {% set totals = namespace(magil=0, dand=0, current=0, ekun=0) %} {% for tax in tax_names %}
-              <tr>
-                <td>{{ tax }}</td>
-                <td class="right">
-                  {{ "%.2f"|format((0) if (tax == 'नोटीस फी' or tax == 'वारंट फी') else (data[i+1].recoverableAmounts.arrears.Thakit['Thakit' ~ loop.index] or 0)) }}
-                </td>
-                <td class="right">
-                  {{ "%.2f"|format((0) if (tax == 'नोटीस फी' or tax == 'वारंट फी') else (data[i+1].recoverableAmounts.arrears.Dand['Dand' ~ loop.index] or 0)) }}
-                </td>
-
-                {% set current_value =
-                data[i+1].recoverableAmounts.current['current' ~ loop.index] or
-                0 %} {% set total_value =
-                data[i+1].recoverableAmounts.total['total' ~ loop.index] or 0 %}
-
-                <td class="right">
-                  {{ "%.2f"|format(current_value) }}
-                </td>
-                <td class="right">
-                  {{ "%.2f"|format((current_value) if (tax == 'नोटीस फी' or tax == 'वारंट फी') else total_value) }}
-                </td>
-
-                {% if not (tax == 'नोटीस फी' or tax == 'वारंट फी') %}{% set totals.magil = totals.magil + (data[i+1].recoverableAmounts.arrears.Thakit['Thakit' ~ loop.index] or 0) %}{% set totals.dand = totals.dand + (data[i+1].recoverableAmounts.arrears.Dand['Dand' ~ loop.index] or 0) %}{% set totals.current = totals.current + current_value %}{% set totals.ekun = totals.ekun + total_value %}{% else %}{% set totals.current = totals.current + current_value %}{% set totals.ekun = totals.ekun + current_value %}{% endif %}
-                {% if (tax == 'नोटीस फी' and noticeFee == 'false') %} {% set
-                ns.deduction = ns.deduction + total_value %} {% elif (tax ==
-                'वारंट फी' and warrantFee == 'false') %} {% set ns.deduction =
-                ns.deduction + total_value %} {% endif %}
-              </tr>
-              {% endfor %}
-              <tr class="bold">
-                <td style="white-space: nowrap">एकूण (दिनांक : {{ ((data[i+1].currentDate or '') if showN9Date != 'false' else '') | dmy }})</td>
-                <td class="right">{{ "%.2f"|format(totals.magil) }}</td>
-                <td class="right">{{ "%.2f"|format(totals.dand) }}</td>
-                <td class="right">{{ "%.2f"|format(totals.current) }}</td>
-                <td class="right">{{ "%.2f"|format(totals.ekun) }}</td>
-              </tr>
-            </table>
-            <div style="font-size: 10px; margin-top: 3px; padding: 0 3px; line-height: 1.4">
-              हे बिल आपणास प्राप्त झाल्यापासून देय रक्कमेचा भरणा 15 दिवसांच्या
-              आता करावा. अन्यथा ग्रामपंचायत अधिनियमाच्या कलम क्र. 129(2) अन्वये
-              आपल्यावर मागणी बजावाण्यात येईल
-            </div>
-            <div class="signature">
-              {# सही: साधा ९ क-2 प्रमाणे (उंची 24px, स्वाक्षरी ओळीच्या वर, .signature च्या 12mm जागेत) - क्लायंट 21-Nov #}
-              {% if data[i+1].signature_image %}
-              <img src="{{ data[i+1].signature_image }}" style="height: 24px; object-fit: contain; display: block; margin-left: auto" alt="स्वाक्षरी" />
-              {% endif %}
-              ग्रामपंचायत अधिकारी/सरपंच लिपीकाची स्वाक्षरी
-            </div>
-          </div>
-          {% endif %}
-        </div>
+        {# वरच्या दोन: data[i] च्या दोन प्रती; खालच्या दोन: data[i+1] (असेल तर) #}
+        <div class="report-cell left top">{{ receipt(data[i], tax_names) }}</div>
+        <div class="report-cell top">{{ receipt(data[i], tax_names) }}</div>
+        <div class="report-cell left">{% if data|length > i + 1 %}{{ receipt(data[i + 1], tax_names) }}{% endif %}</div>
+        <div class="report-cell">{% if data|length > i + 1 %}{{ receipt(data[i + 1], tax_names) }}{% endif %}</div>
       </div>
       {% endfor %}
     </div>

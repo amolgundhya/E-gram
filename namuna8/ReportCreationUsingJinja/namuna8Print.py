@@ -2434,6 +2434,11 @@ async def nameplate_sheet(request: Request):
             if sum(hi - lo + 1 for lo, hi in sr_ranges) <= 10000:
                 found = set(_sr(p) for p in properties)
                 missing_sr_nos = sorted(set(n for lo, hi in sr_ranges for n in range(lo, hi + 1)) - found)
+        if not properties and total_count and (from_sr not in (None, "") or to_sr not in (None, "") or sr_ranges):
+            return JSONResponse(
+                status_code=400,
+                content={"success": False, "message": "दिलेल्या अ.क्र. (पासून - ते) मध्ये एकही मालमत्ता नाही.", "data": {}}
+            )
         parts = 1
         if part_size > 0:
             parts = max(1, -(-len(properties) // part_size))
@@ -2480,6 +2485,8 @@ async def nameplate_sheet(request: Request):
             plate_width_in=plate_width_in,
             plate_height_in=plate_height_in,
             plates_per_row=requestData.get("platesPerRow", 2),
+            # Print Range (पासून/ते किंवा अ.क्र. यादी) मधून एकच प्लेट -> पान = प्लेटचा आकार
+            single_plate=len(plates) == 1 and (from_sr not in (None, "") or to_sr not in (None, "") or bool(sr_ranges)),
             house_tax_qr_url=house_tax_qr_url,
             water_tax_qr_url=water_tax_qr_url,
         )

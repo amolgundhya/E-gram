@@ -103,6 +103,12 @@
                 padding: 1px 0 !important;
             }
         }
+        /* QR मोठे - सुपर 9 All/9 Gen प्रमाणेच (क्लायंट 4-डिसें 2026): जुने घर/पाणी QR जागेवरच पण अदृश्य - मथळा/टेबल/पान-विभाजन तसेच. खरे QR मोकळ्या जागेत absolute, मथळा 6px. */
+        .qrb-ghost { visibility: hidden; }
+        .qrb { position: absolute; left: -1px; top: 0px; display: flex; gap: 4px; width: max-content; white-space: nowrap; visibility: visible; line-height: 1.2; text-align: center; }
+        .qrb .qrb-cell { display: block; flex: none; }
+        span.qrb span.qrb-cell > img { width: 77px !important; height: 77px !important; object-fit: contain; display: block; margin: 0; }
+        .qrb .qrb-cap { display: block; font-size: 6px; line-height: 1.2; margin-top: 1px; font-weight: normal; }
     </style>
     <style>/* ब्राउझरचा स्वतःचा header/footer (तारीख, शीर्षक, "localhost..." पत्ता, पान क्र.) प्रिंटवर येऊ नये - रिकामे page-margin boxes (Chrome/Edge 131+). जुन्या ब्राउझरमध्ये हा नियम दुर्लक्षित होतो. */ @page { @top-center { content: ""; } @bottom-center { content: ""; } }</style>
 </head>
@@ -241,13 +247,13 @@
             <td class="qr-side right" rowspan="3">
                 {% if showBankScanner and (houseTaxQrUrl or waterTaxQrUrl) %}
                 {% if houseTaxQrUrl %}
-                <span class="qr-box">
+                <span class="qr-box qrb-ghost" style="position:relative;"><span class="qrb">{% if houseTaxQrUrl %}<span class="qrb-cell"><img src="{{ houseTaxQrUrl }}" /><span class="qrb-cap">घर कर</span></span>{% endif %}{% if waterTaxQrUrl %}<span class="qrb-cell"><img src="{{ waterTaxQrUrl }}" /><span class="qrb-cap">पाणी कर</span></span>{% endif %}</span>
                     <img src="{{ houseTaxQrUrl }}" /><br>
                     <span>घर कर</span>
                 </span>
                 {% endif %}
                 {% if waterTaxQrUrl %}
-                <span class="qr-box">
+                <span class="qr-box qrb-ghost" style="position:relative;">{% if not houseTaxQrUrl %}<span class="qrb">{% if houseTaxQrUrl %}<span class="qrb-cell"><img src="{{ houseTaxQrUrl }}" /><span class="qrb-cap">घर कर</span></span>{% endif %}{% if waterTaxQrUrl %}<span class="qrb-cell"><img src="{{ waterTaxQrUrl }}" /><span class="qrb-cap">पाणी कर</span></span>{% endif %}</span>{% endif %}
                     <img src="{{ waterTaxQrUrl }}" /><br>
                     <span>पाणी कर</span>
                 </span>
@@ -379,7 +385,7 @@
             <td class="gosh-label" colspan="4" style="font-weight:bold; text-align:center;">घर कर</td>
             <td class="gosh-label" colspan="3" style="font-weight:bold; text-align:center;">दिवा कर</td>
             <td class="gosh-label" colspan="3" style="font-weight:bold; text-align:center;">आ. कर</td>
-            <td class="gosh-label" colspan="3" style="font-weight:bold; text-align:center;">सा. पाणी कर</td>
+            <td class="gosh-label" colspan="3" style="font-weight:bold; text-align:center;">सा. पाणीकर</td>
             <td class="gosh-label" colspan="3" style="font-weight:bold; text-align:center;">सफाई कर</td>
             <td class="gosh-label" colspan="3" style="font-weight:bold; text-align:center;">शौचालय कर</td>
             <td></td>
@@ -420,7 +426,7 @@
             <td class="gosh-label" colspan="4" style="font-weight:bold; text-align:center;">घर कर</td>
             <td class="gosh-label" colspan="3" style="font-weight:bold; text-align:center;">दिवा कर</td>
             <td class="gosh-label" colspan="3" style="font-weight:bold; text-align:center;">आ. कर</td>
-            <td class="gosh-label" colspan="3" style="font-weight:bold; text-align:center;">सा. पाणी कर</td>
+            <td class="gosh-label" colspan="3" style="font-weight:bold; text-align:center;">सा. पाणीकर</td>
             <td class="gosh-label" colspan="3" style="font-weight:bold; text-align:center;">सफाई कर</td>
             <td class="gosh-label" colspan="3" style="font-weight:bold; text-align:center;">शौचालय कर</td>
             <td></td>
@@ -462,6 +468,32 @@
     {% endfor %}
     </div>
     <script src="/report_assets/n9_amount_fit.js"></script>
+    <script>
+        /* From..To प्रिंट: शेवटच्या छापल्या जाणाऱ्या पानावरचा page-break फक्त प्रिंटपुरता काढा
+           (नाहीतर काही ब्राउझर शेवटी कोरं पान छापतात); प्रिंटनंतर परत. पूर्ण रिपोर्ट छापताना
+           शेवटच्या पानावर break नसतोच - काही बदल नाही. page_numbers.js च्या आधी (तेही beforeprint). */
+        (function () {
+            var saved = null;
+            function restore() {
+                if (!saved) return;
+                saved.el.style.pageBreakAfter = saved.pba;
+                saved.el.style.breakAfter = saved.ba;
+                saved = null;
+            }
+            window.addEventListener('beforeprint', function () {
+                restore();
+                var pages = document.querySelectorAll('.print-page'), last = null;
+                for (var i = 0; i < pages.length; i++) {
+                    if (pages[i].style.display !== 'none') last = pages[i];
+                }
+                if (!last || !(last.style.pageBreakAfter || last.style.breakAfter)) return;
+                saved = { el: last, pba: last.style.pageBreakAfter, ba: last.style.breakAfter };
+                last.style.pageBreakAfter = 'auto';
+                last.style.breakAfter = 'auto';
+            });
+            window.addEventListener('afterprint', restore);
+        })();
+    </script>
     <script src="/report_assets/page_numbers.js?v=2"></script>
     <script src="/report_assets/report_share.js"></script>
 </body>

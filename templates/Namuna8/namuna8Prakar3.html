@@ -58,7 +58,14 @@
                 break-inside: avoid;
             }
         }
-    </style>
+    /* QR मोठे (क्लायंट 2-डिसें 2026 - कागदावर स्कॅन): जुने घर/पाणी QR जागेवरच पण अदृश्य (qr-ghost) - मथळा/टेबल/पान तसेच. खरे QR 61px मोकळ्या जागेत absolute (मोजलेली जागा), मथळा 6px. */
+    .qrb-ghost { visibility: hidden; }
+    .qrb { position: absolute; left: -58px; top: -9px; display: flex; gap: 4px; width: max-content; white-space: nowrap; visibility: visible; line-height: 1.2; }
+    .qrb .qrb-cell { display: block; flex: none; text-align: center; }
+    span.qrb span.qrb-cell > img { width: 61px !important; height: 61px !important; object-fit: contain; display: block; margin: 0; }
+    .qrb .qrb-cap { display: block; font-size: 6px; line-height: 1.2; margin-top: 1px; font-weight: normal; }
+/* घर/पाणी QR ?qz=2 (क्लायंट 3-डिसें 2026): त्याच जागेत/आकारात QR ची पांढरी किनार 4 ऐवजी 2 modules - QR मोठा दिसतो; मथळा/जागा तशीच. */
+</style>
 <style>/* ब्राउझरचा स्वतःचा header/footer (तारीख, शीर्षक, "localhost..." पत्ता, पान क्र.) प्रिंटवर येऊ नये - रिकामे page-margin boxes (Chrome/Edge 131+). जुन्या ब्राउझरमध्ये हा नियम दुर्लक्षित होतो. */ @page { @top-center { content: ""; } @bottom-center { content: ""; } }</style>
 </head>
 <body>
@@ -219,13 +226,13 @@
                 <span> तालुका: {{taluka|default('')}} </span>
                 <span> जिल्हा : {{jilha|default('')}} </span>
                 {% if showBankScanner and (houseTaxQrUrl or waterTaxQrUrl) %}
-                <span style="display:inline-flex; gap:6px;">
+                <span style="display:inline-flex; gap:6px; position:relative;">
                     {% if houseTaxQrUrl %}
-                    <span style="text-align:center;"><img src="{{ houseTaxQrUrl }}" style="width:40px; height:40px; object-fit:contain; display:block; margin:0 auto;" /><span style="font-size:9px; display:block;">घर कर</span></span>
+                    <span class="qrb-ghost" style="text-align:center;"><img src="{{ houseTaxQrUrl }}" style="width:40px; height:40px; object-fit:contain; display:block; margin:0 auto;" /><span style="font-size:9px; display:block;">घर कर</span></span>
                     {% endif %}
                     {% if waterTaxQrUrl %}
-                    <span style="text-align:center;"><img src="{{ waterTaxQrUrl }}" style="width:40px; height:40px; object-fit:contain; display:block; margin:0 auto;" /><span style="font-size:9px; display:block;">पाणी कर</span></span>
-                    {% endif %}
+                    <span class="qrb-ghost" style="text-align:center;"><img src="{{ waterTaxQrUrl }}" style="width:40px; height:40px; object-fit:contain; display:block; margin:0 auto;" /><span style="font-size:9px; display:block;">पाणी कर</span></span>
+                    {% endif %}<span class="qrb">{% if houseTaxQrUrl %}<span class="qrb-cell"><img src="{{ houseTaxQrUrl ~ ('&' if '?' in houseTaxQrUrl else '?') ~ 'qz=2' }}" /><span class="qrb-cap">घर कर</span></span>{% endif %}{% if waterTaxQrUrl %}<span class="qrb-cell"><img src="{{ waterTaxQrUrl ~ ('&' if '?' in waterTaxQrUrl else '?') ~ 'qz=2' }}" /><span class="qrb-cap">पाणी कर</span></span>{% endif %}</span>
                 </span>
                 {% endif %}
               </div>
@@ -381,7 +388,7 @@
                                 <th>घरपट्टी</th>
                                 <th>दिवाबत्ती</th>
                                 <th>आरोग्यकर</th>
-                                <th>पाणीपट्टी</th>
+                                <th>सा.पाणीकर</th>
                                 <th>एकूण</th>
                                 <th>घरपट्टी</th>
                                 <th>दिवाबत्ती</th>
@@ -638,6 +645,35 @@
         window.addEventListener('beforeprint', function () {
             try { fitPages(); } catch (e) { if (window.console) console.error('fit pages:', e); }
         });
+    })();
+</script>
+<script>
+    /* From..To प्रिंट: शेवटच्या छापल्या जाणाऱ्या .record-page वरचा page-break (inline किंवा CSS class मधला)
+       फक्त प्रिंटपुरता काढा - नाहीतर शेवटी कोरं पान छापलं जातं; प्रिंटनंतर परत. पूर्ण रिपोर्ट छापताना
+       शेवटच्या पानावर break नसेल तर काही बदल नाही. page_numbers.js च्या आधी (तेही beforeprint). */
+    (function () {
+        var saved = null;
+        function restore() {
+            if (!saved) return;
+            saved.el.style.pageBreakAfter = saved.pba;
+            saved.el.style.breakAfter = saved.ba;
+            saved = null;
+        }
+        window.addEventListener('beforeprint', function () {
+            restore();
+            var pages = document.querySelectorAll('.record-page'), last = null;
+            for (var i = 0; i < pages.length; i++) {
+                if (pages[i].getClientRects().length) last = pages[i];
+            }
+            if (!last) return;
+            var cs = window.getComputedStyle(last);
+            var br = cs.breakAfter || '', pbr = cs.pageBreakAfter || '';
+            if (!(br === 'page' || br === 'always' || pbr === 'always' || pbr === 'page')) return;
+            saved = { el: last, pba: last.style.pageBreakAfter, ba: last.style.breakAfter };
+            last.style.pageBreakAfter = 'auto';
+            last.style.breakAfter = 'auto';
+        });
+        window.addEventListener('afterprint', restore);
     })();
 </script>
 <script src="/report_assets/page_numbers.js?v=2"></script>

@@ -60,7 +60,14 @@
                 break-inside: avoid;
             }
         }
-    </style>
+    /* QR मोठे (क्लायंट 2-डिसें 2026 - कागदावर स्कॅन): जुने घर/पाणी QR जागेवरच पण अदृश्य (qr-ghost) - मथळा/टेबल/पान तसेच. खरे QR 53px मोकळ्या जागेत absolute (मोजलेली जागा), मथळा 6px. */
+    .qrb-ghost { visibility: hidden; }
+    .qrb { position: absolute; left: -4px; top: 0px; display: flex; gap: 4px; width: max-content; white-space: nowrap; visibility: visible; line-height: 1.2; }
+    .qrb .qrb-cell { display: block; flex: none; text-align: center; }
+    span.qrb span.qrb-cell > img { width: 53px !important; height: 53px !important; object-fit: contain; display: block; margin: 0; }
+    .qrb .qrb-cap { display: block; font-size: 6px; line-height: 1.2; margin-top: 1px; font-weight: normal; }
+/* घर/पाणी QR ?qz=2 (क्लायंट 3-डिसें 2026): त्याच जागेत/आकारात QR ची पांढरी किनार 4 ऐवजी 2 modules - QR मोठा दिसतो; मथळा/जागा तशीच. */
+</style>
 <style>/* ब्राउझरचा स्वतःचा header/footer (तारीख, शीर्षक, "localhost..." पत्ता, पान क्र.) प्रिंटवर येऊ नये - रिकामे page-margin boxes (Chrome/Edge 131+). जुन्या ब्राउझरमध्ये हा नियम दुर्लक्षित होतो. */ @page { @top-center { content: ""; } @bottom-center { content: ""; } }</style>
 </head>
 <body>
@@ -268,12 +275,12 @@
                             {% if showBankScanner and (houseTaxQrUrl or waterTaxQrUrl) %}
                             <td class="center" style="width:1%; white-space:nowrap; padding:0 2px;">
                                 {% if houseTaxQrUrl %}
-                                <div style="display:inline-block; text-align:center; margin:0 2px; font-size:9px; line-height:1.1;">
+                                <div class="qrb-ghost" style="display:inline-block; text-align:center; margin:0 2px; font-size:9px; line-height:1.1; position:relative;"><span class="qrb">{% if houseTaxQrUrl %}<span class="qrb-cell"><img src="{{ houseTaxQrUrl ~ ('&' if '?' in houseTaxQrUrl else '?') ~ 'qz=2' }}" /><span class="qrb-cap">घर कर</span></span>{% endif %}{% if waterTaxQrUrl %}<span class="qrb-cell"><img src="{{ waterTaxQrUrl ~ ('&' if '?' in waterTaxQrUrl else '?') ~ 'qz=2' }}" /><span class="qrb-cap">पाणी कर</span></span>{% endif %}</span>
                                     <img src="{{ houseTaxQrUrl }}" style="width:44px; height:44px; object-fit:contain; display:block;" />घर कर
                                 </div>
                                 {% endif %}
                                 {% if waterTaxQrUrl %}
-                                <div style="display:inline-block; text-align:center; margin:0 2px; font-size:9px; line-height:1.1;">
+                                <div class="qrb-ghost" style="display:inline-block; text-align:center; margin:0 2px; font-size:9px; line-height:1.1; position:relative;">{% if not houseTaxQrUrl %}<span class="qrb">{% if houseTaxQrUrl %}<span class="qrb-cell"><img src="{{ houseTaxQrUrl ~ ('&' if '?' in houseTaxQrUrl else '?') ~ 'qz=2' }}" /><span class="qrb-cap">घर कर</span></span>{% endif %}{% if waterTaxQrUrl %}<span class="qrb-cell"><img src="{{ waterTaxQrUrl ~ ('&' if '?' in waterTaxQrUrl else '?') ~ 'qz=2' }}" /><span class="qrb-cap">पाणी कर</span></span>{% endif %}</span>{% endif %}
                                     <img src="{{ waterTaxQrUrl }}" style="width:44px; height:44px; object-fit:contain; display:block;" />पाणी कर
                                 </div>
                                 {% endif %}
@@ -306,7 +313,7 @@
                 <th rowspan="1">घर</th>
                 <th rowspan="1">दिवा</th>
                 <th rowspan="1">आरोग्य</th>
-                <th rowspan="1">पाणी</th>
+                <th rowspan="1" style="font-size:8px;">सा.पाणीकर</th>
                 <th rowspan="1">सफाई</th>
                 <th rowspan="1">शौ.कर</th>
                 <th rowspan="1">एकूण</th>

@@ -48,6 +48,12 @@
                 break-before: page;
             }
         }
+            /* QR मोठे (क्लायंट 2-डिसें 2026 - कागदावर स्कॅन): जुने QR बॉक्स/मथळे जागेवरच पण अदृश्य - पावतीचे रकाने/ओळी/पान तसेच. खरे QR 72px मोकळ्या जागेत absolute (मोजलेली जागा), मथळा 6px. */
+        .qrb-ghost { visibility: hidden; }
+        .qrb { position: absolute; left: 0px; top: 1px; display: flex; gap: 4px; width: max-content; white-space: nowrap; visibility: visible; line-height: 1.2; text-align: center; }
+        .qrb .qrb-cell { display: block; flex: none; }
+        span.qrb span.qrb-cell > img { width: 72px !important; height: 72px !important; object-fit: contain; display: block; margin: 0; border: none; }
+        .qrb .qrb-cap { display: block; font-size: 6px; line-height: 1.2; margin-top: 1px; font-weight: bold; }
     </style>
 <style>/* ब्राउझरचा स्वतःचा header/footer (तारीख, शीर्षक, "localhost..." पत्ता, पान क्र.) प्रिंटवर येऊ नये - रिकामे page-margin boxes (Chrome/Edge 131+). जुन्या ब्राउझरमध्ये हा नियम दुर्लक्षित होतो. */ @page { @top-center { content: ""; } @bottom-center { content: ""; } }</style>
 </head>
@@ -207,7 +213,7 @@
                     {% if record.houseTaxQrUrl %}{% set _ = qrs.append((record.houseTaxQrUrl, 'घर कर')) %}{% endif %}
                     {% if record.waterTaxQrUrl %}{% set _ = qrs.append((record.waterTaxQrUrl, 'पाणी कर')) %}{% endif %}
                     {% for qr_url, qr_label in qrs %}
-                    <div style="display: inline-block; text-align: center; margin-left: 6px; vertical-align: top;">
+                    <div class="qrb-ghost" style="position: relative; display: inline-block; text-align: center; margin-left: 6px; vertical-align: top;">{% if loop.first %}<span class="qrb">{% for big_url, big_label in qrs %}<span class="qrb-cell"><img data-src="{{ big_url }}" /><span class="qrb-cap">{{ big_label }}</span></span>{% endfor %}</span>{% endif %}
                         <div style="border: 1px solid #000; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; overflow: hidden;">
                             <img data-src="{{ qr_url }}" style="width: 62px; height: 62px; object-fit: contain;" />
                         </div>
@@ -219,11 +225,13 @@
                 </td>
             </tr>
         </table>
-        <table class="header-table" style="width:100%;">
+        {# मालमत्ता क्र. / पावती क्र. लांब (8 पेक्षा जास्त अक्षरे, उदा. "सर्वे न 17/13 पैकी प्लॉट न 51") असेल तर मथळ्याचे रकाने ठरलेल्या रुंदीचे (table-layout: fixed) आणि तो मजकूर स्वतःच्याच रकान्यात पुढच्या ओळीवर जातो - बाकीचा मथळा (ग्रामपंचायत/गाव/जिल्हा/अनुक्रमांक) दाबला जात नाही. लहान क्रमांकासाठी आधीसारखेच. #}
+        {% set pn_long = ((record.propertyNumber or '')|string|length > 8) %}
+        <table class="header-table" style="width:100%;{% if pn_long %} table-layout: fixed;{% endif %}">
             <tr>
                 <td class="bold" style="width: 38%;">अनुक्रमांक : {{ record.anuKramank or '' }}</td>
-                <td class="bold" style="width: 34%;">मालमत्ता क्र. : {{ record.propertyNumber or '' }}</td>
-                <td class="bold">मागणीची पावती क्र. : {{ record.propertyNumber or '' }}</td>
+                <td class="bold" style="width: 34%;{% if pn_long %} word-wrap: break-word; overflow-wrap: anywhere;{% endif %}">मालमत्ता क्र. : {{ record.propertyNumber or '' }}</td>
+                <td class="bold"{% if pn_long %} style="word-wrap: break-word; overflow-wrap: anywhere;"{% endif %}>मागणीची पावती क्र. : {{ record.propertyNumber or '' }}</td>
             </tr>
             <tr>
                 <td class="bold">मालकाचे नाव : {{ record.ownerName or '' }}</td>
@@ -253,7 +261,7 @@
                 <td></td>
                 <td></td>
             </tr>
-            {% set default_tax_names = ['घरकर', 'दिवाबत्ती कर', 'आरोग्य कर', 'पाणीकर', 'विशेष पाणी कर', 'सफाई कर', 'शौचालय कर', 'नोटीस फी', 'वारंट फी'] %}
+            {% set default_tax_names = ['घरकर', 'दिवाबत्ती कर', 'आरोग्य कर', 'सा. पाणीकर', 'वि. पाणीकर', 'सफाई कर', 'शौचालय कर', 'नोटीस फी', 'वारंट फी'] %}
             {% set tax_names = tax_names if tax_names is defined else default_tax_names %}
             {% set ns = namespace(deduction=0) %}
             {# स्तंभनिहाय बेरीज (मागील/दंड/चालू/एकूण/शिल्लक बाकी) - नोटीस/वारंट फी

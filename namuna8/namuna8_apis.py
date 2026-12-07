@@ -1,10 +1,11 @@
+import functools
 from fastapi import APIRouter, Depends, HTTPException, status, Body, Query, UploadFile, File, Form
 from sqlalchemy.orm import Session, selectinload
 import database
 from namuna8 import namuna8_model as models
 from namuna8.mastertab import mastertabmodels as settingModels
 from namuna8 import namuna8_schemas as schemas
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import JSONResponse, FileResponse, Response
 from namuna8.namuna8_schemas import PropertyReportDTO
 from typing import List, Optional
 from Utility.sqlite_compat import query_all_in_chunks
@@ -681,7 +682,37 @@ def get_property_details(
 VILLAGE_CHANGE_USE_TRANSFER_MSG = "मालमत्ता दुसऱ्या गावात हलवण्यासाठी Modify Entry → Transfer वापरा"
 
 
+def _qr_stale_only_this_property(fn):
+    """नमुना-8 संपादन (PUT, Bulk Update सुद्धा) - सेव्हनंतर फक्त ही मालमत्ता व तिच्या मालकांच्या
+    इतर मालमत्तांचे QR पुन्हा तपासले जातात, सगळ्या गावाचे नाहीत (Utility/qr_cache.property_only_changes).
+    PUT चं काम/निकाल तसाच; मालमत्ता सापडली नाही तर नेहमीसारखंच."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        db = kwargs.get("db")
+        prop_id = None
+        try:
+            row = db.query(models.Property.id).filter(
+                models.Property.village_id == kwargs.get("village_id"),
+                models.Property.anuKramank == kwargs.get("anu_kramank"),
+                models.Property.district_id == kwargs.get("district_id"),
+                models.Property.taluka_id == kwargs.get("taluka_id"),
+                models.Property.gram_panchayat_id == kwargs.get("gram_panchayat_id"),
+            ).first()
+            prop_id = row[0] if row else None
+        except Exception:
+            prop_id = None
+        if prop_id is None:
+            return fn(*args, **kwargs)
+        owner_ids = []
+        for o in (getattr(kwargs.get("property_data"), "owners", None) or []):
+            owner_ids.append(o.get("id") if isinstance(o, dict) else getattr(o, "id", None))
+        with qr_cache.property_only_changes(db, prop_id, owner_ids):
+            return fn(*args, **kwargs)
+    return wrapper
+
+
 @router.put("/{anu_kramank}", response_model=schemas.PropertyRead)
+@_qr_stale_only_this_property
 def update_namuna8_entry(
     anu_kramank: int, 
     property_data: schemas.PropertyUpdate,
@@ -2496,7 +2527,10 @@ def get_properties_by_owner_village(
     )
     tax_settings = db.query(models.Namuna8SettingTax).filter(models.Namuna8SettingTax.gram_panchayat_id == gram_panchayat_id).first()
     water_settings = db.query(models.Namuna8WaterTaxSettings).filter(models.Namuna8WaterTaxSettings.gram_panchayat_id == gram_panchayat_id).first()
-    return [build_property_response(p, db, gram_panchayat_id, tax_settings, water_settings, tax_settings) for p in properties]
+    # Master "खाली जागेवर दिवा, आरोग्य" - एकच gram_panchayat_id, म्हणून प्रत्येक मालमत्तेला क्वेरी न करता एकदाच
+    khali_diva_allowed = khali_jaga_diva_arogya_allowed(db, gram_panchayat_id)
+    return [build_property_response(p, db, gram_panchayat_id, tax_settings, water_settings, tax_settings,
+                                    khali_diva_allowed=khali_diva_allowed) for p in properties]
 
 
 @router.get("/properties_by_village/", response_model=List[schemas.PropertyRead])
@@ -2541,7 +2575,10 @@ def get_properties_by_village(
     tax_settings = db.query(models.Namuna8SettingTax).filter(models.Namuna8SettingTax.gram_panchayat_id == gram_panchayat_id).first()
     water_settings = db.query(models.Namuna8WaterTaxSettings).filter(models.Namuna8WaterTaxSettings.gram_panchayat_id == gram_panchayat_id).first()
 
-    return [build_property_response(p, db, gram_panchayat_id, tax_settings, water_settings, tax_settings) for p in properties]
+    # Master "खाली जागेवर दिवा, आरोग्य" - एकच gram_panchayat_id, म्हणून प्रत्येक मालमत्तेला क्वेरी न करता एकदाच
+    khali_diva_allowed = khali_jaga_diva_arogya_allowed(db, gram_panchayat_id)
+    return [build_property_response(p, db, gram_panchayat_id, tax_settings, water_settings, tax_settings,
+                                    khali_diva_allowed=khali_diva_allowed) for p in properties]
 
 
 @router.get("/property_search_list/")
@@ -3270,6 +3307,71 @@ def set_holdernos(assignments: List[HolderNoAssignment], db: Session = Depends(d
     db.commit()
     return {"detail": "Holder numbers set for all provided owners."}
 
+# property_qrcode?ec=L / ?fmt=5 : मजकूर -> PNG (मेमरीत; मजकूर/EC बदलला की नवीन key)
+_QR_L_CACHE = {}
+# fmt=5 (फक्त 9K2 व VP 9K2, क्लायंट 3-डिसें 2026): तिथे QR फक्त ~12-13mm - 9 ओळींचा मजकूर कागदावर स्कॅन
+# होत नाही, म्हणून जुना 5 ओळींचा (अ.क्र., मालमत्ता क्र., मालक, भोगवटदार, एकूण कर). 9 ओळींच्या मजकुरातून
+# याच ओळी जशाच्या तशा (नावं आधीच लहान केलेली) - get_property_record पुन्हा नाही.
+_QR_FMT5_PREFIXES = ("अ.क्र.:", "मा.क्र.:", "मालक:", "भोगवट:", "एकूण कर:")   # short6 लेबल्स (build_property_qr_text_short)
+
+
+def _qr_text_5_lines(qr_text):
+    return "\n".join(l for l in qr_text.split("\n") if l.startswith(_QR_FMT5_PREFIXES))
+
+
+# fmt=3 (फक्त 9K2 व VP 9K2, क्लायंट 6-डिसें 2026): मालमत्ता QR फक्त 3 ओळी - अ.क्र., मा.क्र., एकूण कर
+# (मालक/भोगवट नाहीत -> modules कमी, त्याच जागेत मोठे). error correction L, किनार 2 modules (qz=2).
+# short14 (7-डिसें 2026): जतन केलेल्या मजकुरात अ.क्र. नाही -> URL मधल्या अनुक्रमांकावरून; ओळी 9K2 च्या
+# जुन्या स्वरूपातच ("अ.क्र.:8", "मा.क्र.:349", "एकूण कर:705" - ":" नंतर जागा नाही, QR तेवढाच).
+_QR_FMT3_PREFIXES = ("अ.क्र.:", "मा.क्र.:", "एकूण कर:")
+
+
+# 2 ओळी (क्लायंट 7-डिसें 2026, short15) - fmt=3 चा मजकूर आता हा (9K2 / VP 9K2 फक्त; बाकी रिपोर्ट 4 ओळी):
+#     मा.क्र.: 349
+#     मा.धा.ना.: अरूण दिगांबर तंडे / सौ सखुबाई      (4 ओळींच्या QR सारखाच नाव-नियम)
+# सुरक्षा: module < 0.30mm होत असेल (Regular 9K2 ~12.96mm, VP 9K2 ~11.83mm - VP URL मध्ये ec=L असतो)
+# तर त्या मालमत्तेपुरतं " / पत्नी" वगळा; तरीही दाट -> पहिल्या व्यक्तीचं मधलं नाव वगळा (पहिलं + आडनाव).
+_QR_9K2_MIN_MODULE_MM = 0.30
+_QR_9K2_IMG_MM = {"regular": 12.96, "vp": 11.83}
+
+
+def _qr_module_mm(text, img_mm, border=2):
+    version = fast_qr.make_rows(text, fast_qr.constants.ERROR_CORRECT_L)[0]
+    return img_mm / (17 + 4 * version + 2 * border)
+
+
+def _qr_text_9k2_lines(qr_text, img_mm, border=2):
+    """(मजकूर, पायरी) - पायरी 0 = पूर्ण, 1 = पत्नी वगळली, 2 = मधलं नावही वगळलं (तरी दाट असेल तर तसाच)."""
+    from Utility.qr_text import _qr_first_last
+    pn = name = None
+    for l in qr_text.split("\n"):
+        if l.startswith("मा.क्र.:"):
+            pn = l.split(":", 1)[1].strip()
+        elif l.startswith("मा.धा.ना.:"):
+            name = l.split(":", 1)[1].strip()
+    head = ["मा.क्र.: %s" % pn] if pn else []
+    if not name:
+        return "\n".join(head), 0
+    first = name.split(" / ", 1)[0].strip()
+    steps = [name, first, _qr_first_last(first)]
+    text = None
+    for i, nm in enumerate(steps):
+        if i and nm == steps[i - 1]:
+            continue
+        text = "\n".join(head + ["मा.धा.ना.: %s" % nm])
+        if _qr_module_mm(text, img_mm, border) >= _QR_9K2_MIN_MODULE_MM:
+            return text, i
+    return text, len(steps) - 1
+
+
+def _qr_text_3_lines(qr_text, anu_kramank=None):
+    lines = [l for l in qr_text.split("\n") if l.startswith(_QR_FMT3_PREFIXES)]
+    lines = [l.split(":", 1)[0] + ":" + l.split(":", 1)[1].strip() for l in lines]
+    if anu_kramank is not None and not any(l.startswith("अ.क्र.:") for l in lines):
+        lines.insert(0, "अ.क्र.:%s" % anu_kramank)
+    return "\n".join(lines)
+
+
 @router.get("/property_qrcode/{anu_kramank}")
 def get_property_qrcode(
     village_id:int,
@@ -3277,8 +3379,47 @@ def get_property_qrcode(
     district_id: int = Query(..., description="District ID"),
     taluka_id: int = Query(..., description="Taluka ID"),
     gram_panchayat_id: int = Query(..., description="Gram Panchayat ID"),
-    db: Session = Depends(database.get_db)
+    ec: Optional[str] = Query(None, description="'L' = तोच मजकूर error correction L ने (फक्त VP 9K2 - लहान जागा)"),
+    fmt: Optional[str] = Query(None, description="'3' = 9K2 / VP 9K2: 2 ओळी मा.क्र./मा.धा.ना. (short15); '5' = जुना 5 ओळींचा मजकूर"),
+    db: Session = Depends(database.get_db),
+    qz: Optional[int] = Query(None, description="2 = तोच मजकूर, 2-module पांढरी किनार (N8 single/range - QR पूर्ण कप्पाभर)"),
 ):
+    # ec=L: जतन केलेली PNG (M) व मजकूर नेहमीप्रमाणे तपासून/बनवून, मग त्याच मजकुराचा L QR मेमरीत
+    # (क्लायंट 2-डिसें 2026: VP 9K2 मध्ये फक्त ~11.9mm जागा - L मध्ये modules कमी, मोठे). फाईल/मजकूर बदलत नाही.
+    # fmt=5: त्याच मजकुरातल्या फक्त 5 ओळी (_qr_text_5_lines), M (किंवा ec=L असल्यास L) - तोही मेमरीत.
+    use_l = (ec or "").upper() == "L"
+    use_5 = (fmt or "").strip() == "5"
+    use_3 = (fmt or "").strip() == "3"
+    # ec=M (क्लायंट 4-डिसें 2026, तात्पुरते): फक्त N8 single - fmt=5 मजकूर M ने
+    use_m = (ec or "").upper() == "M"
+    # qz=2 (क्लायंट 3-डिसें 2026): N8 single/range मध्ये QR पूर्ण कप्प्यात - किनार 4 ऐवजी 2 modules, मजकूर तोच.
+    border = qz if qz in (2, 3) else 4
+    if use_l or use_m or use_5 or use_3 or border != 4:
+        get_property_qrcode(village_id, anu_kramank, district_id, taluka_id, gram_panchayat_id, None, None, db)
+        text_path = os.path.join("uploaded_images", "qrcode", str(district_id), str(taluka_id), str(gram_panchayat_id),
+                                 str(village_id), str(anu_kramank), "qrcode.txt")
+        try:
+            with open(text_path, encoding="utf-8") as f:
+                qr_text = f.read()
+        except OSError:
+            qr_text = None
+        if qr_text and use_5:
+            qr_text = _qr_text_5_lines(qr_text) or qr_text
+        elif qr_text and use_3:
+            # short15: 2 ओळी (मा.क्र. + मा.धा.ना.), VP 9K2 = ec=L असलेली URL (लहान QR)
+            qr_text = _qr_text_9k2_lines(qr_text, _QR_9K2_IMG_MM["vp" if use_l else "regular"], border)[0] or qr_text
+        if qr_text:
+            key = (qr_text, "M" if use_m else "L", border)
+            png = _QR_L_CACHE.get(key)
+            if png is None:
+                # मालमत्ता QR नेहमी L (क्लायंट 4-डिसें 2026) - Regular 9K2 (fmt=5) सुद्धा.
+                png = fast_qr.png_bytes(qr_text, error_correction=(fast_qr.constants.ERROR_CORRECT_M if use_m else fast_qr.constants.ERROR_CORRECT_L), border=border)
+                if len(_QR_L_CACHE) > 5000:
+                    _QR_L_CACHE.clear()
+                _QR_L_CACHE[key] = png
+            return Response(content=png, media_type="image/png", headers={
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache", "Expires": "0"})
+        # मजकूर मिळाला नाही (उदा. जुनी फाईल, txt नाही) -> नेहमीची M PNG
     # Validate location hierarchy - check if the three fields match the actual data
     district = db.query(location_models.District).filter(location_models.District.id == district_id).first()
     if not district:
@@ -3322,7 +3463,8 @@ def get_property_qrcode(
     # जलद मार्ग: शेवटच्या तपासणीनंतर QR वर परिणाम करणारा कुठलाही बदल DB मध्ये झाला नाही (triggers ->
     # qr_cache_state.gen), तारीखही तीच, आणि PNG तशीच - तर तीच PNG (Utility/qr_cache.py). नाहीतर खाली
     # पूर्वीसारखी पूर्ण तपासणी. token मजकूर काढायच्या आधीच वाचतो.
-    cache_token = qr_cache.current_token(db)
+    # गावाचा gen + या मालमत्तेचा स्वतःचा gen (नमुना-8 संपादनाने फक्त हिचा वाढतो)
+    cache_token = qr_cache.property_token(db, property_obj.id)
     if os.path.exists(qr_path) and qr_cache.is_fresh(qr_path, cache_token):
         return FileResponse(
             qr_path,
@@ -3346,7 +3488,7 @@ def get_property_qrcode(
             os.makedirs(os.path.dirname(qr_path), exist_ok=True)
             tmp = "%d.%d.tmp" % (os.getpid(), threading.get_ident())
             with open(qr_path + "." + tmp, "wb") as f:
-                f.write(fast_qr.png_bytes(qr_text))
+                f.write(fast_qr.png_bytes(qr_text, error_correction=fast_qr.constants.ERROR_CORRECT_L))  # createQRcodeTextTemp सारखाच L
             with open(text_path + "." + tmp, "w", encoding="utf-8") as f:
                 f.write(qr_text)
             os.replace(qr_path + "." + tmp, qr_path)

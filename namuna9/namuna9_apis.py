@@ -9,6 +9,7 @@ from namuna8 import namuna8_model
 from namuna8.mastertab import mastertabmodels as settingModels
 from sqlalchemy.exc import IntegrityError
 from namuna8.namuna8_apis import build_property_response
+from namuna8.calculations.diva_arogya import khali_jaga_diva_arogya_allowed
 from namuna8.calculations.khali_jaga import property_house_tax, has_vacant_land
 from namuna8.recordresponses.property_record_response import get_property_record, compute_display_sr_no, _build_qrcode_url
 from Utility.tax_rounding import round_tax_amount, get_tax_rounding_mode, round_half_up
@@ -732,11 +733,16 @@ def get_table_data(
     tp_construction_type_cache = {}
     tp_depreciation_rate_cache = {}
 
+    # Master "खाली जागेवर दिवा, आरोग्य" - सगळ्या मालमत्तांसाठी एकच gram_panchayat_id, म्हणून एकदाच
+    tp_khali_diva_allowed = khali_jaga_diva_arogya_allowed(db, gram_panchayat_id)
+    _td_new_rows = 0
+
     rows = []
     for idx, prop in enumerate(properties, 1):
         prop_data = build_property_response(
             prop, db, gram_panchayat_id,
             tax_settings=tp_tax_settings, water_settings=tp_water_settings, water_slab_settings=tp_water_slab_settings,
+            khali_diva_allowed=tp_khali_diva_allowed,
         )
         # बांधकामं आता वरच घेतलेली (eager-loaded) आहेत - इथे पुन्हा क्वेरी करत नाही.
         constructions = prop.constructions
@@ -983,12 +989,17 @@ def get_table_data(
             )
 
             db.add(new_saved)
-            db.commit()
-            db.refresh(new_saved)
+            # प्रत्येक मालमत्तेला commit नाही (commit सगळी लोड केलेली objects expire करतो -
+            # 2251 मालमत्तांच्या पहिल्या "माहिती दाखवा" ला ~95 s). flush ने रो लगेच DB मध्ये
+            # (त्याच transaction मध्ये), commit लूपनंतर एकदाच - रो/मूल्यं तीच.
+            db.flush()
+            _td_new_rows += 1
 
             saved_data = new_saved
             saved_data_map[prop.id] = new_saved
         rows.append(row)
+    if _td_new_rows:
+        db.commit()
     # sort_order नुसार क्रम - anuKramank ने नाही (उप-मालमत्तांना नंतरचा anuKramank मिळतो),
     # आणि मालमत्ता क्रमांकाच्या मजकुरावरून काढलेल्या नैसर्गिक क्रमवारीऐवजीही आता हाच
     # वापरतो ("Insert" ने घातलेल्या मालमत्तेचा मजकूर काहीही असो, योग्य जागीच दिसण्यासाठी).
@@ -1184,6 +1195,8 @@ def get_namuna9_table_data_custom(
     # आधी प्रत्येक मालमत्तेसाठी (build_property_response च्या आतही) पुन्हा क्वेरी होत होती.
     custom_tax_settings = db.query(namuna8_model.Namuna8SettingTax).filter(namuna8_model.Namuna8SettingTax.gram_panchayat_id == gram_panchayat_id).first()
     custom_water_settings = db.query(namuna8_model.Namuna8WaterTaxSettings).filter(namuna8_model.Namuna8WaterTaxSettings.gram_panchayat_id == gram_panchayat_id).first()
+    # Master "खाली जागेवर दिवा, आरोग्य" - एकच gram_panchayat_id, म्हणून एकदाच
+    custom_khali_diva_allowed = khali_jaga_diva_arogya_allowed(db, gram_panchayat_id)
     custom_rounding_mode = get_tax_rounding_mode(db, gram_panchayat_id)
     custom_construction_type_by_name_cache = {}
 
@@ -1196,6 +1209,7 @@ def get_namuna9_table_data_custom(
         prop_data = build_property_response(
             prop, db, gram_panchayat_id,
             tax_settings=custom_tax_settings, water_settings=custom_water_settings, water_slab_settings=custom_tax_settings,
+            khali_diva_allowed=custom_khali_diva_allowed,
         )
         # बांधकामं आता वरच eager-loaded आहेत - इथे पुन्हा क्वेरी करत नाही.
         constructions = prop.constructions
@@ -1577,6 +1591,8 @@ def get_property_records_by_village_regular(
 
     rp_tax_settings = db.query(namuna8_model.Namuna8SettingTax).filter(namuna8_model.Namuna8SettingTax.gram_panchayat_id == gram_panchayat_id).first()
     rp_water_settings = db.query(namuna8_model.Namuna8WaterTaxSettings).filter(namuna8_model.Namuna8WaterTaxSettings.gram_panchayat_id == gram_panchayat_id).first()
+    # Master "खाली जागेवर दिवा, आरोग्य" - एकच gram_panchayat_id, म्हणून एकदाच
+    rp_khali_diva_allowed = khali_jaga_diva_arogya_allowed(db, gram_panchayat_id)
 
     mapped = []
     from datetime import datetime
@@ -1664,6 +1680,7 @@ def get_property_records_by_village_regular(
                 prop_data_full = build_property_response(
                     prop, db, gram_panchayat_id,
                     tax_settings=rp_tax_settings, water_settings=rp_water_settings, water_slab_settings=rp_tax_settings,
+                    khali_diva_allowed=rp_khali_diva_allowed,
                 )
                 owners = prop_data_full.get('owners', [])
                 # नमुना ९ क/क2 "श्री" ओळीत फक्त मालकाचे नाव हवे - भोगवटदार कंसात जोडायचा

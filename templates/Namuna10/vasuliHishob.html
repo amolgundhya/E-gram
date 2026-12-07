@@ -280,6 +280,9 @@
             <th >मागील पाणीकर</th>
             <th >चालू पाणीकर</th>
             <th >एकूण पाणीकर</th>
+            <th >मागील वि.पाणीकर</th>
+            <th >चालू वि.पाणीकर</th>
+            <th >एकूण वि.पाणीकर</th>
             <th >मागील सफाई कर </th>
             <th >चालू सफाई कर</th>
             <th >एकूण सफाई कर</th>
@@ -311,6 +314,9 @@
             <td>{{ (r.vasuliSapanikar or 0)|amt }}</td>
             <td>{{ (r.vasuliChaluSapanikar or 0)|amt }}</td>
             <td>{{ ((r.vasuliSapanikar or 0) + (r.vasuliChaluSapanikar or 0))|amt }}</td>
+            <td>{{ (r.vasuliVpanikar or 0)|amt }}</td>
+            <td>{{ (r.vasuliChaluVpanikar or 0)|amt }}</td>
+            <td>{{ ((r.vasuliVpanikar or 0) + (r.vasuliChaluVpanikar or 0))|amt }}</td>
             <td>{{ (r.vasuliCleaningTax or 0)|amt }}</td>
             <td>{{ (r.vasuliChaluCleaningTax or 0)|amt }}</td>
             <td>{{ ((r.vasuliCleaningTax or 0) + (r.vasuliChaluCleaningTax or 0))|amt }}</td>
@@ -343,6 +349,11 @@
             <td>{{ (th_p)|amt }}</td>
             <td>{{ (ch_p)|amt }}</td>
             <td>{{ (th_p + ch_p)|amt }}</td>
+            {% set th_v = rows|map(attribute='vasuliVpanikar')|map('float')|sum %}
+            {% set ch_v = rows|map(attribute='vasuliChaluVpanikar')|map('float')|sum %}
+            <td>{{ (th_v)|amt }}</td>
+            <td>{{ (ch_v)|amt }}</td>
+            <td>{{ (th_v + ch_v)|amt }}</td>
             {% set th_c = rows|map(attribute='vasuliCleaningTax')|sum %}
             {% set ch_c = rows|map(attribute='vasuliChaluCleaningTax')|sum %}
             <td>{{ (th_c)|amt }}</td>

@@ -197,70 +197,243 @@ def build_property_qr_text(record: dict, parent_gp_name: str = None, year_label:
     return "\n".join(lines)
 
 
-def build_property_qr_text_short(record: dict) -> str:
-    """रिपोर्ट्सवरचा "मालमत्ता QR" (नमुना-8 प्रिंट्स, 9क, 9क-2, लेख, लेख-2, पावती -
-    /namuna8/property_qrcode व मालमत्ता सेव्ह/अपडेट). क्लायंटचं स्वरूप (23-नोव्हें 2026),
-    रिकामी ओळ वगळतो (0 कर सुद्धा; एकूण कर नेहमी):
-        अ.क्र. : 8
-        मालमत्ता क्र. : 349
-        मालक : <नाव>
-        भोगवट : <भोगवटदार>
-        एकूण क्षेत्रफळ : 40 X 33 = 1320.00 चौ.फु.
-        बांधकाम : 15 X 33 = 495.00 चौ.फु.      (प्रत्येक बांधकाम रो ची एक ओळ)
-        खाली जागा : 825.00 चौ.फु.
-        साल : 2026-2027
-        घरपट्टी / दिवाबत्ती / आरोग्य / सा.पाणी : <रक्कम>
-        एकूण कर : 705
-    क्षेत्रफळ 2 दशांश (area_2dp_text), मोजमाप शेवटच्या शून्यांशिवाय. नाव प्लेट QR वेगळा
-    (build_property_qr_text, include_contact=True - पूर्ण मजकूर)."""
-    from datetime import datetime
-    from Utility.area_display import area_2dp_text
+import re as _re
 
+_QR_NAME_MAX = 25
+_QR_NAME_SEP = _re.compile(r"\s*(?:,|/|\x00|\s\d+[\u200d\u200c]?\s*\)|\sव\s|\sand\s|\s(?=ई?इ?तर(?:[\s\d.]|$))|\s(?=(?:सौ|श्रीमती)(?:\.|\s)))\s*", _re.IGNORECASE)
+_QR_NAME_ABBR = {"शे", "सौ", "श्री", "श्रीमती", "कै", "स्व", "डॉ", "डॉं", "मो", "कु", "चि", "ह", "भ", "प", "पं", "सै", "स"}
+_QR_NAME_PREFIX = _re.compile(r"^((?:सौ|श्रीमती|श्री|कुमारी|कु)(?:\.\s*|\s+))")
+_QR_NAME_OTHERS = _re.compile(r"^(?:व\s*)?ई?इ?तर\b")
+
+
+def _visible_len(text):
+    return len(text.replace("\u200d", "").replace("\u200c", ""))
+
+
+def _qr_mark_dot_separators(name):
+    """"." नावांमधला विभाजक असेल तर \x00 करतो. "शे.आझाद", "सौ.शोभा", "ह.भ.प." मधले "." (आधीचा शब्द
+    ओळखीचं संक्षेप किंवा 2 अक्षरांपर्यंत) विभाजक नाहीत; " ." / " . " नेहमी विभाजक."""
+    out = []
+    for i, ch in enumerate(name):
+        if ch != ".":
+            out.append(ch)
+            continue
+        before = name[:i]
+        if not before.strip():
+            out.append(ch)
+            continue
+        if before.endswith(" "):
+            out.append("\x00")
+            continue
+        word = _re.split(r"[\s.,/)\x00]", before)[-1]
+        if word in _QR_NAME_ABBR or _visible_len(word) <= 2:
+            out.append(ch)
+        else:
+            out.append("\x00")
+    return "".join(out)
+
+
+_QR_MAYAT = _re.compile(r"\(\s*मयत\s*\)|(?<!\S)मयत(?!\S)")
+
+
+def _qr_first_last(person):
+    """पहिल्या व्यक्तीचं नाव: फक्त पहिला शब्द + शेवटचा शब्द (आडनाव), मधली नावं वगळून (क्लायंट 7-डिसें 2026).
+    "शे." / "सौ." / "शे" / "श्रीमती" सारखे उपसर्ग पुढच्या शब्दासोबतच राहतात; "(मयत)" / "मयत" असल्यास
+    शेवटी तसंच. 2 (किंवा कमी) शब्द -> तसंच. मयत सोडून दुसरा कंस असेल (उदा. "(शिंदे)") -> नाव तसंच."""
+    marks = _QR_MAYAT.findall(person)
+    core = " ".join(_QR_MAYAT.sub(" ", person).split()).strip(" .")
+    if not core or "(" in core or ")" in core:
+        return person
+    units, pend = [], ""
+    for w in core.split(" "):
+        stem = w.rstrip(".")
+        if stem in _QR_NAME_ABBR and stem not in ("ह", "भ", "प", "स") or (w.endswith(".") and _visible_len(stem) <= 2):
+            pend = (pend + " " + w).strip()   # उपसर्ग - पुढच्या शब्दाला चिकटवायचा
+            continue
+        units.append((pend + " " + w).strip() if pend else w)
+        pend = ""
+    if pend:
+        units.append(pend)
+    if len(units) > 2:
+        core = units[0] + " " + units[-1]
+    return " ".join([core] + [" ".join(m.split()) for m in marks])
+
+
+def _qr_short_name(name):
+    """रिपोर्टवरच्या मालमत्ता QR साठी मालक/भोगवटदार (क्लायंट, 7-डिसें 2026, short13):
+    पहिली व्यक्ती -> पहिला शब्द + आडनाव (_qr_first_last; "(मयत)" राहतं, शे./सौ. शब्दासोबत, 2 शब्द तसेच).
+    दुसरी व्यक्ती (नवरा + बायको, "." / ". " / ".सौ" / "," / "/" / "व" ने जोडलेले) -> ", " + उपसर्ग
+    (सौ/सौ./श्रीमती असल्यास, जसा लिहिला तसा) + पहिलं नाव:
+        "अरूण दिगांबर तंडे.सौ सखुबाई अरूण तंडे" -> "अरूण तंडे, सौ सखुबाई"
+    तीन किंवा जास्त व्यक्ती -> फक्त पहिल्या दोघी, " इ." नाही; "इतर" -> ते शब्द वगळून.
+    रिपोर्टवर छापलेलं नाव पूर्णच राहतं. (पूर्वी short4-short10: पहिलं नाव + " इ.")"""
+    name = " ".join(str(name or "").split())
+    if not name:
+        return name
+    body = _re.sub(r"^\d+[\u200d\u200c]?\s*\)\s*", "", name)
+    # "(मयत)" / "मयत" नंतर आणखी नाव (उदा. "पानपट्टे (मयत) श्रीमती मनकर्णा") -> तिथे दुसरी व्यक्ती
+    body = _re.sub(r"(\(\s*मयत\s*\)|(?<!\S)मयत)\s+(?=[^\s.,/])", r"\1, ", body)
+    parts = [x.strip(" .") for x in _QR_NAME_SEP.split(_qr_mark_dot_separators(body))]
+    parts = [x.replace("\x00", ".") for x in parts if x]
+    persons = []
+    for p in parts:
+        if _QR_NAME_OTHERS.match(p):
+            break
+        # "काळे. (मयत)" / "सुरोशे.(मयत) श्रीमती ..." - मयत आधीच्या व्यक्तीचं
+        m = _re.match(r"^(\(\s*मयत\s*\)|मयत(?!\S))\s*\.?\s*", p)
+        if m and persons:
+            persons[-1] += " " + m.group(1)
+            p = p[m.end():].strip(" .")
+            if not p:
+                continue
+        persons.append(p)
+    if not persons:
+        return name
+    out = _qr_first_last(persons[0])
+    if len(persons) >= 2:
+        second = persons[1]
+        m = _QR_NAME_PREFIX.match(second)
+        prefix = m.group(1) if m else ""
+        rest = second[len(prefix):].split(" ")
+        out += ", " + prefix + (rest[0] if rest and rest[0] else "")
+        out = out.rstrip(" .")
+    return out
+
+
+def _qr_owner_names(name):
+    """मालमत्ता QR "मा.धा.ना." (क्लायंट 7-डिसें 2026, short14): पहिल्या व्यक्तीचं पूर्ण नाव (पहिलं+मधलं+आडनाव,
+    "(मयत)" सह, जसं लिहिलं तसं) + " / " + दुसऱ्या व्यक्तीचा उपसर्ग (सौ/सौ./श्रीमती/श्री/कु असल्यास) + पहिलं नाव.
+    एकच व्यक्ती -> फक्त पूर्ण नाव; 3+ -> फक्त पहिल्या दोघी. व्यक्ती वेगळ्या करण्याचे नियम _qr_short_name सारखेच.
+        "अरूण दिगांबर तंडे.सौ सखुबाई अरूण तंडे" -> "अरूण दिगांबर तंडे / सौ सखुबाई" """
+    name = " ".join(str(name or "").split())
+    if not name:
+        return name
+    body = _re.sub(r"^\d+[‍‌]?\s*\)\s*", "", name)
+    body = _re.sub(r"(\(\s*मयत\s*\)|(?<!\S)मयत)\s+(?=[^\s.,/])", r"\1, ", body)
+    parts = [x.strip(" .") for x in _QR_NAME_SEP.split(_qr_mark_dot_separators(body))]
+    parts = [x.replace("\x00", ".") for x in parts if x]
+    persons = []
+    for p in parts:
+        if _QR_NAME_OTHERS.match(p):
+            break
+        m = _re.match(r"^(\(\s*मयत\s*\)|मयत(?!\S))\s*\.?\s*", p)
+        if m and persons:
+            persons[-1] += " " + m.group(1)
+            p = p[m.end():].strip(" .")
+            if not p:
+                continue
+        persons.append(p)
+    if not persons:
+        return name
+    out = persons[0]
+    if len(persons) >= 2:
+        second = persons[1]
+        m = _QR_NAME_PREFIX.match(second)
+        prefix = m.group(1) if m else ""
+        rest = second[len(prefix):].split(" ")
+        first = rest[0] if rest and rest[0] else ""
+        if prefix or first:
+            out += " / " + (prefix + first).strip()
+    return out.strip(" .")
+
+
+def _qr_area_total_lines(record: dict, compact: bool = False) -> list:
+    """मालमत्ता QR साठी फक्त बेरजा (क्लायंट, 3-डिसें 2026): "एकूण क्षेत्रफळ : 401.34 चौ.फु." आणि
+    "बांधकाम : 646.00 चौ.फु." (अनेक बांधकाम रो असतील तर त्यांची बेरीज; खाली-जागा-प्रकारच्या रो वगळून -
+    build_area_lines सारखंच). 2 दशांश (area_2dp_text). 0 असल्यास ओळ नाही."""
+    from Utility.area_display import area_2dp_text
     unit = record.get("areaUnit") or "sqft"
     c_unit = record.get("constructionAreaUnit") or unit
-    unit_lbl, c_unit_lbl = _unit_label(unit), _unit_label(c_unit)
     lines = []
-
-    def add(label, value):
-        value = str(value if value is not None else "").strip()
-        if value:
-            lines.append(f"{label} : {value}")
-
-    add("अ.क्र.", record.get("srNo"))
-    add("मालमत्ता क्र.", record.get("propertyNumber"))
-    add("मालक", record.get("ownerName"))
-    add("भोगवट", record.get("occupantName"))
-
-    east, west = record.get("areaEast") or 0, record.get("areaWest") or 0
-    north, south = record.get("areaNorth") or 0, record.get("areaSouth") or 0
-    avg_l = round((east + west) / 2, 2) if (east or west) else 0
-    avg_w = round((north + south) / 2, 2) if (north or south) else 0
-    total = record.get("totalareainmeters") if unit == "sqm" else record.get("total_arearinfoot")
-    if total:
-        size = f"{_fmt_num(avg_l)} X {_fmt_num(avg_w)} = " if (avg_l and avg_w) else ""
-        lines.append(f"एकूण क्षेत्रफळ : {size}{area_2dp_text(total)} {unit_lbl}")
-
+    total_area = record.get("totalareainmeters") if unit == "sqm" else record.get("total_arearinfoot")
+    try:
+        total_area = float(total_area or 0)
+    except (TypeError, ValueError):
+        total_area = 0
+    if total_area:
+        lines.append(f"क्षेत्रफळ:{area_2dp_text(total_area)}" if compact
+                     else f"एकूण क्षेत्रफळ : {area_2dp_text(total_area)} {_unit_label(unit)}")
     area_key = "areaSqm" if c_unit == "sqm" else "areaSqft"
+    built = 0.0
     for c in (record.get("constructionType") or []):
         c_type = (c.get("type") or "").strip()
         if not c_type or c_type.startswith("खाली जागा"):
-            continue   # खाली-जागा रो खाली जागाच्या बेरजेत आधीच (build_area_lines प्रमाणे)
-        length, width = c.get("length") or 0, c.get("width") or 0
-        area = c.get(area_key) if c.get(area_key) not in (None, "") else round(length * width, 2)
-        if area:
-            lines.append(f"बांधकाम : {_fmt_num(length)} X {_fmt_num(width)} = {area_2dp_text(area)} {c_unit_lbl}")
+            continue
+        a = c.get(area_key)
+        if a in (None, ""):
+            a = round((c.get("length") or 0) * (c.get("width") or 0), 2)
+        try:
+            built += float(a or 0)
+        except (TypeError, ValueError):
+            pass
+    if built:
+        lines.append(f"बांधकाम:{area_2dp_text(built)}" if compact
+                     else f"बांधकाम : {area_2dp_text(built)} {_unit_label(c_unit)}")
+    return lines
 
-    khali = record.get("khaliJaga") or []
-    if khali:
-        k = khali[0].get("totalkhalijagaareainmeters") if unit == "sqm" else khali[0].get("totalkhalijagaareainfoot")
-        if k:
-            lines.append(f"खाली जागा : {area_2dp_text(k)} {unit_lbl}")
 
-    year = datetime.now().year
-    lines.append(f"साल : {year}-{year + 1}")
-    for label, key in (("घरपट्टी", "totalHouseTax"), ("दिवाबत्ती", "lightingTax"),
-                       ("आरोग्य", "healthTax"), ("सा.पाणी", "sapanikar")):
-        if _fmt_num(record.get(key)) != "0":
-            lines.append(f"{label} : {_fmt_num(record.get(key))}")
-    lines.append(f"एकूण कर : {_fmt_num(record.get('totaltax'))}")
+def _qr_sqft_whole(value) -> str:
+    """चौ.फु. पूर्ण संख्या (half-up), 0 / रिकामं -> "" (क्लायंट, 4-डिसें 2026)."""
+    from decimal import Decimal, ROUND_HALF_UP
+    try:
+        v = float(value or 0)
+    except (TypeError, ValueError):
+        return ""
+    n = int(Decimal(repr(v)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return str(n) if n else ""
+
+
+def _qr_sqft_area_lines(record: dict) -> list:
+    """मालमत्ता QR (short8): फक्त "क्षेत्रफळ:<एकूण चौ.फु.>" (short7 मधली "बांधकाम:" ओळ काढली) -
+    नेहमी चौ.फु. (मालमत्तेचं एकक चौ.मी. असलं तरी), पूर्ण संख्या, एकक नाही. खाली-जागा-प्रकारच्या
+    रो वगळतो (build_area_lines सारखंच). पूर्ण संख्या 0 झाल्यास ओळ नाही."""
+    from Utility.area_units import to_sqft
+    lines = []
+    unit = record.get("areaUnit") or "sqft"
+    total = record.get("total_arearinfoot")
+    if total in (None, "", 0) and unit == "sqm":
+        total = to_sqft(record.get("totalareainmeters"), "sqm")
+    t = _qr_sqft_whole(total)
+    if t:
+        lines.append(f"क्षेत्रफळ:{t}")
+    # बांधकाम ओळ काढली (क्लायंट 4-डिसें 2026, short8)
+    return lines
+
+
+def build_property_qr_text_short(record: dict, year_label: str = None) -> str:
+    """रिपोर्ट्सवरचा "मालमत्ता QR" (नमुना-8 प्रिंट्स, 9क, 9क-2, लेख, लेख-2, पावती -
+    /namuna8/property_qrcode व मालमत्ता सेव्ह/अपडेट). क्लायंट (7-डिसें 2026, short14) - जुन्या
+    सॉफ्टवेअरसारख्या फक्त 4 ओळी (अ.क्र./भोगवटदार/घरपट्टी नाहीत):
+        मा.धा.ना.: अरूण दिगांबर तंडे / सौ सखुबाई   (_qr_owner_names)
+        मा.क्र.: 349
+        एकूण क्षेत्रफळ: 401                         (चौ.फु., पूर्ण संख्या; 0 -> ओळ नाही)
+        एकूण कर: 705
+    9K2 / VP 9K2 (fmt=3) अ.क्र. URL मधल्या अनुक्रमांकावरून जोडतात (namuna8_apis._qr_text_3_lines).
+    खालचं जुनं वर्णन (short8-short13) इतिहासासाठी. क्लायंट (4-डिसें 2026, short8): 7 ओळी, साल व बांधकाम नाहीत;
+    क्षेत्रफळ चौ.फु. पूर्ण संख्या (_qr_sqft_area_lines). पूर्वी (3-डिसें 2026): 9 ओळी
+    (रिकामी/0 ओळ वगळतो; एकूण कर नेहमी), दिवाबत्ती/आरोग्य/पाणी नाहीत. लहान लेबल्स, ":" भोवती
+    जागा नाही, क्षेत्रफळ/बांधकाम एकक नाही (क्लायंट 3-डिसें 2026 - QR कमी दाट, कागदावर स्कॅन):
+        अ.क्र.:8
+        मा.क्र.:349
+        मालक:<नाव>
+        भोगवट:<भोगवटदार>
+        (पहिली व्यक्ती पहिला शब्द + आडनाव, दुसरी "सौ <पहिलं नाव>" - _qr_short_name)
+        क्षेत्रफळ:401          (चौ.फु., पूर्ण संख्या)
+        घरपट्टी:520
+        एकूण कर:705
+    QR error correction L (क्लायंट 4-डिसें 2026; QRCodeGeneration.createQRcodeTextTemp / property_qrcode).
+    year_label आता वापरत नाही (जुन्या कॉलर्ससाठी parameter तसाच).
+    स्वरूप बदललं तर Utility/qr_cache.QR_TEXT_VERSION बदलायचा. नाव प्लेट QR वेगळा
+    (build_property_qr_text, include_contact=True - पूर्ण मजकूर)."""
+    lines = []
+    owner = _qr_owner_names(record.get("ownerName")) or _qr_owner_names(record.get("occupantName"))
+    if owner:
+        lines.append(f"मा.धा.ना.: {owner}")
+    pn = str(record.get("propertyNumber") or "").strip()
+    if pn:
+        lines.append(f"मा.क्र.: {pn}")
+    area = _qr_sqft_area_lines(record)
+    if area:
+        lines.append("एकूण क्षेत्रफळ: " + area[0].split(":", 1)[1])
+    lines.append(f"एकूण कर: {_fmt_num(record.get('totaltax'))}")
     return "\n".join(lines)
