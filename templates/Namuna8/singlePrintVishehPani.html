@@ -7,6 +7,7 @@
         @media print {
           @page {
             size: A4 landscape;
+            margin: 8mm;
           }
           #toolbar {
             display: none !important;
@@ -613,6 +614,50 @@
 </table>
 </div>
 <script src="/report_assets/n8_sign_fit.js"></script>
+<script>
+    /* एक पान (Print Range सारखं): @page margin 8mm + प्रिंटच्या आधी (beforeprint) प्रिंटच्या रुंदीवर उंची मोजून
+     * #mainContent ला zoom - मावणारा सर्वात मोठा. afterprint ला toolbar चा zoom परत. page_numbers.js च्या आधी. फक्त ES5. */
+    (function () {
+        var PX_PER_MM = 96 / 25.4, PAGE_MARGIN_MM = 8;
+        var PAGE_W = (297 - 2 * PAGE_MARGIN_MM) * PX_PER_MM;
+        var PAGE_H = (210 - 2 * PAGE_MARGIN_MM) * PX_PER_MM;
+        var BODY_MARGIN = 16;
+        var PAGE_NO_ROOM = typeof window.CSSMarginRule !== 'undefined' ? 0 : 20;
+        var SAFETY = 0.95;
+        function fits(el, zoom) {
+            el.style.zoom = zoom;
+            var body = document.body;
+            var h = body.getBoundingClientRect().height;
+            var w = Math.max(body.scrollWidth, el.scrollWidth * zoom);
+            return h <= PAGE_H * SAFETY - BODY_MARGIN - PAGE_NO_ROOM && w <= PAGE_W - BODY_MARGIN + 1;
+        }
+        function fitPage() {
+            var main = document.getElementById('mainContent');
+            var toolbar = document.getElementById('toolbar');
+            if (!main) return;
+            var de = document.documentElement, oldWidth = de.style.width;
+            var oldToolbar = toolbar ? toolbar.style.display : '';
+            var scale = 1;
+            try {
+                de.style.width = PAGE_W + 'px';
+                if (toolbar) toolbar.style.display = 'none';
+                if (!fits(main, 1)) {
+                    var lo = 0.3, hi = 1;
+                    for (var k = 0; k < 10; k++) { var mid = (lo + hi) / 2; if (fits(main, mid)) lo = mid; else hi = mid; }
+                    scale = lo;
+                }
+            } finally {
+                de.style.width = oldWidth;
+                if (toolbar) toolbar.style.display = oldToolbar;
+            }
+            main.style.zoom = scale;
+        }
+        window.addEventListener('beforeprint', function () {
+            try { fitPage(); } catch (e) { if (window.console) console.error('fit page:', e); }
+        });
+        window.addEventListener('afterprint', function () { if (typeof updateZoom === 'function') updateZoom(); });
+    })();
+</script>
 <script src="/report_assets/page_numbers.js?v=2"></script>
 <script>
 /* नमुना-8 नकाशा चौकट: बांधकामाचा मजकूर चौकटीबाहेर / "खुली जागा" वर जाऊ नये. चौकटीचा आकार बदलत नाही -

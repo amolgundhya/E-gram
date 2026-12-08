@@ -207,7 +207,7 @@
                     करांची मागणी पावती<br>
                     साल : {{ record.yearSlap or '' }}
                 </td>
-                <td style="vertical-align: middle; white-space: nowrap; text-align: right;">
+                <td style="vertical-align: middle; white-space: nowrap; text-align: right; padding-right: calc(2mm + 6px);">
                     {% set qrs = [] %}
                     {% if record.propertyQrUrl %}{% set _ = qrs.append((record.propertyQrUrl, 'मालमत्ता')) %}{% endif %}
                     {% if record.houseTaxQrUrl %}{% set _ = qrs.append((record.houseTaxQrUrl, 'घर कर')) %}{% endif %}
