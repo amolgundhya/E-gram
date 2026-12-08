@@ -48,6 +48,12 @@
             break-inside: avoid;
         }
         @media print {
+            /* प्रिंटमध्ये उजवी बाहेरची चौकट पानाच्या कडेला कापली जाऊ नये: टेबल दिसायला 98%
+               (transform - layout/पानं/रकाने तसेच, n9_amount_fit.js ला फरक नाही) */
+            .main-table {
+                transform: scale(0.98);
+                transform-origin: left top;
+            }
             @page {
                 size: A4 landscape;
                 margin: 8mm;
@@ -493,6 +499,27 @@
                 sp.style.setProperty('--n', t.length); sp.textContent = t;
                 box.appendChild(sp); td.textContent = ''; td.appendChild(box);
             }
+        })();
+    </script>
+    <script>
+        /* सुपर 9 Gen PG2 मध्ये रकाने जास्त - टेबल छापील रुंदीपेक्षा रुंद होतं आणि उजवी चौकट कापली जायची.
+           प्रिंट layout मध्ये (n9_amount_fit.js नंतर) टेबल पानाच्या रुंदीच्या 98% मध्ये बसेल इतकं transform ने लहान -
+           layout, रकाने, पानं तसेच. स्क्रीनवर काही बदल नाही. */
+        (function () {
+            var mq = window.matchMedia ? window.matchMedia('print') : null;
+            function fitWidth() {
+                var tables = document.querySelectorAll('.main-table');
+                for (var i = 0; i < tables.length; i++) tables[i].style.transform = '';
+                if (!mq || !mq.matches) return;
+                var avail = document.documentElement.clientWidth * 0.98;
+                for (var j = 0; j < tables.length; j++) {
+                    var w = tables[j].offsetWidth;
+                    if (w && w * 0.98 > avail) tables[j].style.transform = 'scale(' + (avail / w).toFixed(4) + ')';
+                }
+            }
+            if (mq) { if (mq.addEventListener) mq.addEventListener('change', fitWidth); else if (mq.addListener) mq.addListener(fitWidth); }
+            window.addEventListener('beforeprint', fitWidth);
+            window.addEventListener('afterprint', fitWidth);
         })();
     </script>
     <script>
