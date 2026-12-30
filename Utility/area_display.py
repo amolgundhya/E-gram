@@ -93,6 +93,32 @@ def wrap_area_numbers(obj, in_khali: bool = False):
     return obj
 
 
+def fmt_side(value) -> str:
+    """लांबी/रुंदी/बाजू (मोजमाप) छापण्यासाठी एकच नियम (क्लायंट 28-Dec-2026): पूर्ण आकडा -> दशांश
+    नाही (12.0 -> "12"); नाहीतर किमान 2 दशांश (6.4 -> "6.40"), साठवलेले जास्त दशांश तसेच
+    (63.964) - कधीच गोल करत नाही. None/रिकामं -> "". फक्त डिस्प्ले, गणितात वापरायचं नाही.
+    Frontend: src/lib/areaUnits.ts मधलं formatSide - तोच नियम."""
+    if value is None or isinstance(value, bool) or str(value).strip() == "":
+        return ""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+    if v != v or v in (float("inf"), float("-inf")):
+        return ""
+    if v == int(v):
+        return str(int(v))
+    text = format(Decimal(repr(v)), "f")
+    return text + "0" * max(0, 2 - len(text.split(".")[1]))
+
+
+def side_number_format(value) -> str:
+    """fmt_side चाच नियम Excel cell format म्हणून ("0" / "0.00" / "0.000") - cell मध्ये आकडा
+    खरा नंबरच राहतो."""
+    text = fmt_side(value)
+    return "0." + "0" * len(text.split(".")[1]) if "." in text else "0"
+
+
 def jinja_area(value):
     """Jinja filter `area` (नमुना-8 प्रिंट): नेहमी 2 दशांश ("338.00")."""
     return area_2dp_text(value)

@@ -181,3 +181,39 @@ def compare_malmatta_kramank(a, b) -> int:
 def malmatta_kramank_sort_key(value):
     """Use as sorted(items, key=lambda i: malmatta_kramank_sort_key(i.malmattaKramank))."""
     return cmp_to_key(compare_malmatta_kramank)(value)
+
+
+# --- सिरीयलाईज ("मालमत्ता क्रमांकानुसार क्रम लावा"), New ची आपोआप जागा आणि रिकामा sort_order
+# भरणं (Utility/new_column_defaults) - या तिघांचा क्रम. बाकी याद्या/प्रिंट वरचं
+# malmatta_kramank_sort_key च वापरतात.
+import re
+_PREFIX = re.compile(r'^\s*(?:मालमत्ता|मा)\s*\.?\s*(?:क्रमांक|क्र|क|नं|न)(?=[\s.\d])\s*\.?\s*')
+_LETTER_RANK = {'अ':1,'ए':1,'A':1,'ब':2,'बी':2,'B':2,'क':3,'सी':3,'C':3,'ड':4,'डी':4,'D':4,
+                'इ':5,'ई':5,'E':5,'एफ':6,'F':6,'जी':7,'G':7,'एच':8,'H':8}
+_LETTERS = r'(?:एफ|जी|बी|सी|डी|एच|[अएबकडइई]|[A-Ha-h])'
+_DIGITS = str.maketrans('०१२३४५६७८९', '0123456789')
+
+def _part(p):
+    if p.isdecimal():
+        return (0, int(p), '')
+    return (1, _LETTER_RANK.get(p.upper() if p.isascii() else p, 50), p)
+
+def serialize_sort_key(value):
+    s = (str(value) if value is not None else '').translate(_DIGITS)
+    s = s.replace('\u200d', '').replace('\u200c', '')
+    s = _PREFIX.sub('', s.strip())
+    s = re.sub(r'(\d)\s*\.(?=\s*\d)\s*', r'\1/', s)
+    s = re.sub(r'\s*/\s*', '/', s)
+    s = re.sub(r'(\d)[\s\-–.(]*(' + _LETTERS + r')\)?(?![\u0900-\u097FA-Za-z.])', r'\1/\2', s)
+    m = re.search(r'(\d+)((?:/[^\s/]+)*)', s)
+    if not m:
+        return (2, re.sub(r'[\s.]+', '', s), 0, (), ())
+    words = re.findall(r'[^\s\d.,:;()\[\]\-–/]+', s[:m.start()])
+    label = (words[0] if words else '').replace('व्हे', 'वे')
+    parts = tuple(_part(p) for p in m.group(2).split('/')[1:])
+    rest = []
+    for num, let in re.findall(r'(\d+)\s*/?\s*(' + _LETTERS + r'(?![\u0900-\u097FA-Za-z]))?', s[m.end():]):
+        rest.append((0, int(num), ''))
+        if let:
+            rest.append(_part(let))
+    return (1 if label else 0, label, int(m.group(1)), parts, tuple(rest))

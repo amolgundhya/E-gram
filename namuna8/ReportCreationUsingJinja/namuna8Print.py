@@ -1,5 +1,5 @@
 from jinja2 import Environment, FileSystemLoader, Undefined, Template
-from Utility.area_display import jinja_area, wrap_area_numbers
+from Utility.area_display import jinja_area, wrap_area_numbers, fmt_side
 import os
 import re
 import requests
@@ -56,6 +56,8 @@ env.filters['round_sqft'] = round_sqft
 # क्षेत्रफळ (एकूण/बांधकाम/खाली जागा, चौ.फु./चौ.मी.) - नेहमी 2 दशांश ("338.00") - round_sqft
 # सारखा 0.05 जवळचा आकडा पूर्ण करत नाही. round_sqft फक्त लांबी/रुंदीसाठी.
 env.filters['area'] = jinja_area
+# लांबी/रुंदी/बाजू: 12.0 -> "12", 6.4 -> "6.40" ('length' नाव Jinja चं स्वतःचं आहे म्हणून 'side')
+env.filters['side'] = fmt_side
 
 # रिकामी (None) value प्रिंटवर "None" म्हणून दिसू नये - |default('') फक्त undefined
 # साठी चालतो, None साठी नाही. finalize प्रत्येक {{ }} output वर लागतो.
@@ -82,7 +84,7 @@ def area_sides(a, b):
     has_a, has_b = _side_present(a), _side_present(b)
     if not has_a and not has_b:
         return ''
-    return f"{a if has_a else '-'} x {b if has_b else '-'}"
+    return f"{fmt_side(a) if has_a else '-'} x {fmt_side(b) if has_b else '-'}"
 
 def has_area(v):
     """एकूण क्षेत्रफळ 0/रिकामे नाही ना."""

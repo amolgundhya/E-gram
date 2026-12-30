@@ -236,7 +236,7 @@
                         {% endfor %}
                     {% endif %}
                 </td>
-                <td>{{row.areaEast}} X {{row.areaNorth}} </td>
+                <td>{{row.areaEast|side}} X {{row.areaNorth|side}} </td>
                 <td>{{ row.total_arearinfoot }}</td>
                 <td>{{ row.totalCapitalValue }}</td>
                 <td>{{ row.totalHouseTax }}</td>

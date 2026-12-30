@@ -4,7 +4,7 @@ sticker QR, नाव प्लेट QR) समान, वाचनीय plain
 
 सर्व 4 ठिकाणी हाच एक function वापरायचा, जेणेकरून मजकुराचं स्वरूप कायम सुसंगत राहील.
 """
-from Utility.area_display import area_text
+from Utility.area_display import area_text, fmt_side
 
 
 def _unit_label(unit: str) -> str:
@@ -65,7 +65,7 @@ def build_area_lines(record: dict, decimals: int = 2, short_names: bool = True, 
     if total_area:
         total_area_fmt = area_text(total_area, round_up)
         if avg_length and avg_width:
-            lines.append(f"एकूण क्षेत्रफळ : {_fmt_num(avg_length)} X {_fmt_num(avg_width)} = {total_area_fmt} {unit_lbl}")
+            lines.append(f"एकूण क्षेत्रफळ : {fmt_side(avg_length)} X {fmt_side(avg_width)} = {total_area_fmt} {unit_lbl}")
         else:
             lines.append(f"एकूण क्षेत्रफळ : {total_area_fmt} {unit_lbl}")
 
@@ -87,9 +87,9 @@ def build_area_lines(record: dict, decimals: int = 2, short_names: bool = True, 
         area_fmt = area_text(area, round_up)
         if include_type:
             c_type = _short_construction_name(c_type_raw) if short_names else c_type_raw
-            lines.append(f"बांधकाम : {_fmt_num(length)} X {_fmt_num(width)} = {area_fmt} {c_unit_lbl} ({c_type})")
+            lines.append(f"बांधकाम : {fmt_side(length)} X {fmt_side(width)} = {area_fmt} {c_unit_lbl} ({c_type})")
         else:
-            lines.append(f"बांधकाम : {_fmt_num(length)} X {_fmt_num(width)} = {area_fmt} {c_unit_lbl}")
+            lines.append(f"बांधकाम : {fmt_side(length)} X {fmt_side(width)} = {area_fmt} {c_unit_lbl}")
 
     # खाली जागा - get_property_record आधीच (auto-computed उरलेलं + खाली-जागा-प्रकारच्या
     # construction रो चं क्षेत्रफळ) एकत्र करून totalkhalijagaareain* मध्ये देतो, तेच

@@ -14,7 +14,7 @@
     'sqft' भरल्यास चौ.मी. मालमत्तांचं बांधकाम चौ.फु. धरलं जाऊन कर बदलेल.
   - घरकुल / शौचालय लाभ वर्ष / योजना: रिकामं = माहिती नाही, तेच बरोबर.
 """
-from natural_sort import malmatta_kramank_sort_key
+from natural_sort import serialize_sort_key
 
 # (टेबल, कॉलम) -> NULL असल्यास द्यायचं मूल्य (मॉडेलमधल्या default प्रमाणेच)
 NULL_DEFAULTS = [
@@ -64,7 +64,7 @@ def _backfill_sort_order(conn):
         if not missing:
             continue
         existing_max = max([r[2] for r in village_rows if r[2] is not None], default=0)
-        missing.sort(key=lambda r: malmatta_kramank_sort_key(r[1]))
+        missing.sort(key=lambda r: serialize_sort_key(r[1]))
         for i, (row_id, _malmatta, _so) in enumerate(missing, start=1):
             conn.exec_driver_sql(
                 "UPDATE properties SET sort_order = ? WHERE id = ? AND sort_order IS NULL",

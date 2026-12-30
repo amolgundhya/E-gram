@@ -337,7 +337,7 @@ window.addEventListener('beforeprint', function () { document.documentElement.cl
         <td>
             {% for item in constructionType %}
                 {% if item.rate and item.length and item.width and not (item.type or '').strip().startswith('खाली जागा') %}
-                    {{ item.rate }} - {{ item.length }}x{{ item.width }}<br>
+                    {{ item.rate }} - {{ item.length|side }}x{{ item.width|side }}<br>
                 {% endif %}
             {% endfor %}
         </td>

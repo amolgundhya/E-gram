@@ -6,7 +6,7 @@ Sheet 2 "बांधकाम तपशील": एक ओळ प्रति �
 
 पासवर्ड सेट असेल तरच msoffcrypto-tool ने .xlsx एन्क्रिप्ट करतो; नसेल तर साधा .xlsx.
 """
-from Utility.area_display import area_value
+from Utility.area_display import area_value, side_number_format
 import io
 from typing import TYPE_CHECKING
 from Utility.benefit_year import financial_year_full
@@ -103,6 +103,8 @@ AREA_COLUMNS = {
     "khaliJagaFt", "khaliJagaM", "area",
 }
 AREA_NUMBER_FORMAT = "General"
+# लांबी/रुंदी/बाजू - साठवलेला आकडा गोल न करता, format प्रत्येक आकड्यानुसार (side_number_format)
+SIDE_COLUMNS = {"areaEast", "areaWest", "areaNorth", "areaSouth", "length", "width"}
 
 
 def _num(value):
@@ -112,6 +114,19 @@ def _num(value):
         return round(float(value), 2)
     except (TypeError, ValueError):
         return None
+
+
+def _side_num(value):
+    try:
+        return None if value is None or value == "" else float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _cell_format(key, value):
+    if key in SIDE_COLUMNS:
+        return side_number_format(value)
+    return AREA_NUMBER_FORMAT if key in AREA_COLUMNS else "0.00"
 
 
 EX_SERVICEMAN_NOTE = (
@@ -227,12 +242,12 @@ def build_namuna8_register_workbook(properties: list) -> "Workbook":
         for col_idx, (key, _, kind) in enumerate(SHEET1_COLUMNS, start=1):
             value = row_values.get(key)
             if kind == "num":
-                value = _num(value)
+                value = _side_num(value) if key in SIDE_COLUMNS else _num(value)
                 if key in SHEET1_TOTAL_COLUMNS and value is not None:
                     totals[key] += value
                 cell = ws1.cell(row=row_idx, column=col_idx, value=value)
                 if value is not None:
-                    cell.number_format = AREA_NUMBER_FORMAT if key in AREA_COLUMNS else "0.00"
+                    cell.number_format = _cell_format(key, value)
             elif kind == "int":
                 cell = ws1.cell(row=row_idx, column=col_idx, value=value if value not in (None, "") else None)
             elif kind == "bool_yn":
@@ -288,8 +303,8 @@ def build_namuna8_register_workbook(properties: list) -> "Workbook":
                 "srNo": sr,
                 "propertyNumber": prop.get("propertyNumber"),
                 "type": item.get("type"),
-                "length": length,
-                "width": width,
+                "length": _side_num(item.get("length")),
+                "width": _side_num(item.get("width")),
                 "unit": construction_unit,
                 "area": area,
                 "year": item.get("year"),
@@ -301,7 +316,7 @@ def build_namuna8_register_workbook(properties: list) -> "Workbook":
                 value = row_values.get(key)
                 cell = ws2.cell(row=row_idx, column=col_idx, value=value if value not in (None, "") else None)
                 if kind == "num" and value is not None:
-                    cell.number_format = AREA_NUMBER_FORMAT if key in AREA_COLUMNS else "0.00"
+                    cell.number_format = _cell_format(key, value)
             row_idx += 1
             sr += 1
 
