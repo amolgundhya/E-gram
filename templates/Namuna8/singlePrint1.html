@@ -337,14 +337,14 @@ window.addEventListener('beforeprint', function () { document.documentElement.cl
             
         </td>
         <td rowspan="2">{% if not blank %}{{ area_sides(areaEast, areaNorth) }}{% endif %}</td>
-        <td rowspan="2">{% if not blank %}{{khaliJaga[0].rate if khaliJaga and khaliJaga|length > 0 else ''}}-{{khaliJaga[0].length|area if khaliJaga and khaliJaga|length > 0 else ''}}{% endif %}</td>
+        <td rowspan="2">{% if not blank %}{{khaliJaga[0].rate|side if khaliJaga and khaliJaga|length > 0 else ''}}-{{khaliJaga[0].length|area if khaliJaga and khaliJaga|length > 0 else ''}}{% endif %}</td>
         <td rowspan="2"></td>
     </tr>
     <tr>
         <td>
             {% for item in constructionType %}
                 {% if item.rate and item.length and item.width and not (item.type or '').strip().startswith('खाली जागा') %}
-                    {{ item.rate }} - {{ item.length|side }}x{{ item.width|side }}<br>
+                    {{ item.rate|side }} - {{ item.length|side }}x{{ item.width|side }}<br>
                 {% endif %}
             {% endfor %}
         </td>
