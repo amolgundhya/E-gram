@@ -1140,7 +1140,7 @@ def get_property_records_by_gram_panchayat(
             constructionType = [
                 {
                     "type": c.construction_type.name,
-                    "length": round(c.length),
+                    "length": c.length,  # फक्त प्रिंट (area_sides) - आधी round() मुळे 6.40 चे "6" छापले जायचे
                     "width": c.width,
                     "year": c.constructionYear,
                     "rate": getattr(c.construction_type, 'bandhmastache_dar', 0),

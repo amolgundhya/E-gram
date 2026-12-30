@@ -35,7 +35,7 @@ from namuna8.recordresponses.property_record_response import get_property_record
 from namuna8.mastertab.mastertabmodels import GeneralSetting, BuildingUsageWeightage
 from location_management import models as location_models
 from namuna8.PropertyDocuments.property_document_model import PropertyDocument
-from natural_sort import malmatta_kramank_sort_key
+from natural_sort import serialize_sort_key
 import logging
 
 
@@ -106,7 +106,9 @@ def sort_order_at_position(ordered, pos: int) -> float:
 #   बटण): त्या मालमत्तेच्या लगेच नंतर - नवीन मालमत्तेचा मालमत्ता क्रमांक काहीही टाईप केला
 #   (आकडा, मराठी शब्द, "1 भाग" सारखा मोकळा मजकूर...) तरी हीच जागा कायम राहते, कारण
 #   जागा फक्त निवडलेल्या मालमत्तेवरून ठरते, नवीन टाईप केलेल्या मजकुरावरून नाही.
-# - नसेल ("New"): सध्याप्रमाणेच, मालमत्ता क्रमांकाच्या नैसर्गिक क्रमवारीत जिथे बसेल तिथे.
+# - नसेल ("New"): ज्या मालमत्तेचा क्रम (serialize_sort_key) नवीन क्रमांकाइतका किंवा त्याहून
+#   लहान, पण त्यातला सगळ्यात मोठा आहे तिच्या लगेच नंतर (सारखे अनेक असतील तर यादीतल्या
+#   शेवटच्या नंतर). लहान कोणीच नसेल तर सगळ्यात आधी. यादी क्रमाने नसली तरी चालतं.
 # शक्यतो शेजाऱ्यांचे sort_order न बदलता (मधली सरासरी) फक्त याच मालमत्तेचा sort_order
 # ठरतो; मधे जागा उरली नसेल तरच sort_order_at_position गावाचे sort_order पुन्हा देतो.
 # exclude: जिची जागा ठरवायची ती मालमत्ता आधीच session मध्ये असेल (उदा. दुसऱ्या गावात
@@ -120,11 +122,13 @@ def compute_property_sort_order(db: Session, village_id: int, malmatta_kramank: 
         pos = len(siblings) if idx is None else idx + 1
     else:
         pos = 0
-        for p in siblings:
-            if malmatta_kramank_sort_key(p.malmattaKramank) < malmatta_kramank_sort_key(malmatta_kramank):
-                pos += 1
-            else:
-                break
+        new_key = serialize_sort_key(malmatta_kramank)
+        best_key = None
+        for i, p in enumerate(siblings):
+            key = serialize_sort_key(p.malmattaKramank)
+            if key <= new_key and (best_key is None or key >= best_key):
+                best_key = key
+                pos = i + 1
 
     return sort_order_at_position(siblings, pos)
 
@@ -2711,11 +2715,14 @@ def serialize_properties(
     gram_panchayat_id: int = Body(...),
     start_number: int = Body(...),
     change_malmatta: bool = Body(False),
+    sort_by_malmatta: bool = Body(True),
     db: Session = Depends(database.get_db)
 ):
     """
-    Renumber anuKramank start_number, start_number+1, ... in the CURRENT list order
-    (sort_order), then reset sort_order to 10, 20, 30 ... in that same order.
+    Renumber anuKramank start_number, start_number+1, ... and reset sort_order to
+    10, 20, 30 ... in the same order.
+    sort_by_malmatta=True (default): आधी मालमत्ता क्रमांकानुसार (serialize_sort_key) क्रम लावतो.
+    sort_by_malmatta=False: सध्याच्या यादीचाच क्रम (sort_order) तसाच ठेवतो.
     change_malmatta=True असेल तरच मालमत्ता क्रमांक = नवा अनुक्रमांक (त्याच क्रमाने).
     QR / दस्तऐवज नव्या अनुक्रमांकानुसार.
     """
@@ -2748,17 +2755,22 @@ def serialize_properties(
                 raise HTTPException(status_code=400, detail="Gram Panchayat does not belong to the specified taluka")
             
             # गावातल्या सर्व मालमत्ता सध्याच्या यादीच्या क्रमाने (sort_order - म्हणजे "या
-            # मालमत्तेनंतर ठेवा" / "जागा बदला" ने ठरलेला क्रम; क्लायंटने नोव्हेंबर 2026 मध्ये
-            # पक्कं केलं). मालमत्ता क्रमांकानुसार पुन्हा क्रमवारी लावत नाही आणि मालमत्ता
-            # क्रमांकाचा मजकूर कधीच बदलत नाही - फक्त अनुक्रमांक (सुरुवात क्रमांकापासून) त्याच
-            # क्रमाने पुन्हा लावतो आणि sort_order 10,20,30... करतो (क्रम तोच).
+            # मालमत्तेनंतर ठेवा" / "जागा बदला" ने ठरलेला क्रम).
             properties = ordered_village_properties(db, village_id)
+            # sort_by_malmatta ("मालमत्ता क्रमांकानुसार क्रम लावा" टिक): मालमत्ता क्रमांकानुसार
+            # क्रम; सारखे क्रमांक असतील तर त्यांचा सध्याचा क्रम (sort_order, नसलेले शेवटी).
+            # क्रम लावताना मालमत्ता क्रमांकाचा मजकूर बदलत नाही.
+            if sort_by_malmatta:
+                properties = sorted(properties, key=lambda p: (
+                    serialize_sort_key(p.malmattaKramank),
+                    p.sort_order if p.sort_order is not None else float("inf"),
+                ))
 
             if not properties:
                 return {"success": True, "message": "No properties found for this village", "updated_count": 0}
 
             # change_malmatta ("मालमत्ता नंबर सुद्धा बदला" टिक): मालमत्ता क्रमांक = नवा अनुक्रमांक,
-            # त्याच सध्याच्या (हाताने ठेवलेल्या) क्रमाने - पुन्हा क्रमवारी नाही. टिक नसेल तर
+            # वर ठरलेल्या क्रमाने - पुन्हा क्रमवारी नाही. टिक नसेल तर
             # मालमत्ता क्रमांक जसाच्या तसा.
 
             # दस्तऐवज आधीच, प्रत्येक मालमत्तेचे (गाव + जुना अनुक्रमांक)

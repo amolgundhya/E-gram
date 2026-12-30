@@ -375,14 +375,14 @@ window.addEventListener('beforeprint', function () { document.documentElement.cl
                                     {% if item.length and item.width and not (item.type or '').strip().startswith('खाली जागा') %}
                                         {% if n8b.n > 2 %}
                                             {% if constructionAreaUnit == 'sqm' %}
-                                                <div class="n8-row" style="white-space: nowrap;">{{ (item.length|string)[:-2] if (item.length|string).endswith('.0') else (item.length|string) }}x{{ (item.width|string)[:-2] if (item.width|string).endswith('.0') else (item.width|string) }} = {{ item.areaSqm }} चौ.मी. ({{ item.areaSqft|area }} चौ.फु.)</div>
+                                                <div class="n8-row" style="white-space: nowrap;">{{ item.length|side }}x{{ item.width|side }} = {{ item.areaSqm }} चौ.मी. ({{ item.areaSqft|area }} चौ.फु.)</div>
                                             {% else %}
-                                                <div class="n8-row" style="white-space: nowrap;">{{ (item.length|string)[:-2] if (item.length|string).endswith('.0') else (item.length|string) }}x{{ (item.width|string)[:-2] if (item.width|string).endswith('.0') else (item.width|string) }} = {{ item.areaSqft|area }} चौ.फु. ({{ item.areaSqm }} चौ.मी.)</div>
+                                                <div class="n8-row" style="white-space: nowrap;">{{ item.length|side }}x{{ item.width|side }} = {{ item.areaSqft|area }} चौ.फु. ({{ item.areaSqm }} चौ.मी.)</div>
                                             {% endif %}
                                         {% elif constructionAreaUnit == 'sqm' %}
-                                            {{ item.length }} x {{ item.width }} मी. = {{ item.areaSqm }} चौ.मी. <span style="font-size: 0.8em;">({{ item.areaSqft|area }} चौ.फु.)</span><br>
+                                            {{ item.length|side }} x {{ item.width|side }} मी. = {{ item.areaSqm }} चौ.मी. <span style="font-size: 0.8em;">({{ item.areaSqft|area }} चौ.फु.)</span><br>
                                         {% else %}
-                                            {{ item.length }} x {{ item.width }} फु. = {{ item.areaSqft|area }} चौ.फु. <span style="font-size: 0.8em;">({{ item.areaSqm }} चौ.मी.)</span><br>
+                                            {{ item.length|side }} x {{ item.width|side }} फु. = {{ item.areaSqft|area }} चौ.फु. <span style="font-size: 0.8em;">({{ item.areaSqm }} चौ.मी.)</span><br>
                                         {% endif %}
                                     {% endif %}
                                 {% endfor %}

@@ -24,6 +24,8 @@ env = Environment(loader=FileSystemLoader(namuna8_template_dir))
 # शौचालय/घरकुल लाभ वर्ष "2020-2021" स्वरूपात (Index यादी स्क्रीन/नमुना-8 प्रिंट प्रमाणेच)
 from Utility.benefit_year import financial_year_full, register_benefit_helpers
 env.filters['financial_year_full'] = financial_year_full
+from Utility.area_display import fmt_side
+env.filters['side'] = fmt_side
 # शौचालय/घरकुल मजकूर नमुना-8 प्रिंट प्रमाणेच - toilet_display()/gharkul_display()
 register_benefit_helpers(env)
 

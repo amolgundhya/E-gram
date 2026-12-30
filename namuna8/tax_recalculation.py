@@ -28,6 +28,7 @@ from datetime import datetime
 from sqlalchemy.orm import selectinload
 
 import database
+from Utility.area_display import side_number_format
 from namuna8 import namuna8_model as models
 from namuna8.mastertab import mastertabmodels as settingModels
 from namuna8.calculations.naumuna8_calculations import calculate_depreciation_rate, get_assessment_year
@@ -393,6 +394,8 @@ def build_report_workbook(summary, prop_rows, cons_rows, n9_plans=()):
                   r["depreciation"], r["old_cap"], r["new_cap"], r["old_tax"], r["new_tax"], "होय" if r["changed"] else ""]
         for i, v in enumerate(values, start=1):
             cell = ws.cell(row=row, column=i, value=v)
+            if i in (5, 6) and v is not None:  # लांबी, रुंदी
+                cell.number_format = side_number_format(v)
             if r["changed"]:
                 cell.fill = _CHANGED_FILL
     ws.auto_filter.ref = "A1:%s%d" % (get_column_letter(len(cols)), max(len(cons_rows) + 1, 1))
