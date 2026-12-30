@@ -392,14 +392,14 @@ window.addEventListener('beforeprint', function () { document.documentElement.cl
         </td>
         <td rowspan="2">{% for ct_row in (row.constructionType or []) %}{{ct_row.year if row.constructionType and row.constructionType|length > 0 else ''}}{% if not loop.last %} <br>{% endif %}{% endfor %}<br/> <br></td>
         <td rowspan="2">{{ area_sides(row.areaEast, row.areaNorth) }}</td>
-        <td rowspan="2">{{row.khaliJaga[0].rate if row.khaliJaga and row.khaliJaga|length > 0 else ''}}-{{row.khaliJaga[0].length|area if row.khaliJaga and row.khaliJaga|length > 0 else ''}}</td>
+        <td rowspan="2">{{row.khaliJaga[0].rate|side if row.khaliJaga and row.khaliJaga|length > 0 else ''}}-{{row.khaliJaga[0].length|area if row.khaliJaga and row.khaliJaga|length > 0 else ''}}</td>
         <td rowspan="2"></td>
     </tr>
     <tr>
         <td>
             {% for item in row.constructionType %}
                 {% if item.rate and item.length and item.width %}
-                    {{ item.rate }} - {{ item.length|side }}x{{ item.width|side }}<br>
+                    {{ item.rate|side }} - {{ item.length|side }}x{{ item.width|side }}<br>
                 {% endif %}
             {% endfor %}
         </td>
